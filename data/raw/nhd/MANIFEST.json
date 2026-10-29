@@ -1,0 +1,29 @@
+[
+  {
+    "file": "nhd_areas.geojson",
+    "source": "USGS NHDPlus High Resolution (public domain)",
+    "url": "https://hydro.nationalmap.gov/arcgis/rest/services/NHDPlus_HR/MapServer/8/query",
+    "retrieved_utc": "2026-10-29T17:25:28Z",
+    "bytes": 451039,
+    "sha256": "ab6dbd9598f8ceae143e41604aa48ba5edb16abfa7565267d540b2af88355ff2",
+    "notes": "layer 8"
+  },
+  {
+    "file": "nhd_flowlines.geojson",
+    "source": "USGS NHDPlus High Resolution (public domain)",
+    "url": "https://hydro.nationalmap.gov/arcgis/rest/services/NHDPlus_HR/MapServer/3/query",
+    "retrieved_utc": "2026-10-29T17:25:08Z",
+    "bytes": 31777,
+    "sha256": "2a04985d28fb667a77797c9b049fbfbd0b19479054a89a20dafd5ec9e3f298d1",
+    "notes": "layer 3"
+  },
+  {
+    "file": "nhd_waterbodies.geojson",
+    "source": "USGS NHDPlus High Resolution (public domain)",
+    "url": "https://hydro.nationalmap.gov/arcgis/rest/services/NHDPlus_HR/MapServer/9/query",
+    "retrieved_utc": "2026-10-29T17:25:19Z",
+    "bytes": 6797,
+    "sha256": "6eb8b1cd7e50508dfaea5f50aeeb2935bc6f9ed227f77b20053d0fd46f61f947",
+    "notes": "layer 9"
+  }
+]

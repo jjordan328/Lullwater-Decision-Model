@@ -1,0 +1,29 @@
+[
+  {
+    "file": "soils_components.json",
+    "source": "USDA NRCS SSURGO via Soil Data Access (public domain)",
+    "url": "https://sdmdataaccess.sc.egov.usda.gov/Tabular/post.rest",
+    "retrieved_utc": "2026-10-29T16:28:38Z",
+    "bytes": 2644,
+    "sha256": "13fe61af1b9e028a4da632cf2630d3168882c5b80e7a9471f5042c78ca616c8f",
+    "notes": "Components with surface-horizon (top depth 0) K factor. SQL: select c.mukey, c.cokey, c.compname, c.comppct_r, c.majcompflag, c.slope_r, c.hydgrp, c.drainagecl, h.hzname, h.hzdept_r, h.hzdepb_r, h.kwfact, h.kffact, h.om_r from component c left join chorizon h on h.cokey = c.cokey and h.hzdept_r = 0 where c.mukey in ('124231','124241','124242','124246','124248','124249','124250','124251','124252','124254','124260','124262','124265','124269','124270','124271','124272','124275','124279','124280','124283')"
+  },
+  {
+    "file": "soils_mapunits.json",
+    "source": "USDA NRCS SSURGO via Soil Data Access (public domain)",
+    "url": "https://sdmdataaccess.sc.egov.usda.gov/Tabular/post.rest",
+    "retrieved_utc": "2026-10-29T16:28:37Z",
+    "bytes": 101443,
+    "sha256": "78aa014d0fae27b327288405e8bafabc9d921ec003e7156f717fc44a8070882f",
+    "notes": "Map-unit polygons clipped to the download extent. SQL: ~DeclareGeometry(@aoi)~ select @aoi = geometry::STPolyFromText('POLYGON((-84.324215 33.792727,-84.306261 33.792727,-84.306261 33.806560,-84.324215 33.806560,-84.324215 33.792727))', 4326) ~DeclareIdGeomTable(@g)~ ~GetClippedMapunits(@aoi,polygon,geo,@g)~ select g.id as mukey, mu.musym, mu.muname, g.geom.STAsText() as wkt from @g g inner join mapunit mu on mu.mukey = g.id"
+  },
+  {
+    "file": "soils_muaggatt.json",
+    "source": "USDA NRCS SSURGO via Soil Data Access (public domain)",
+    "url": "https://sdmdataaccess.sc.egov.usda.gov/Tabular/post.rest",
+    "retrieved_utc": "2026-10-29T16:28:37Z",
+    "bytes": 9401,
+    "sha256": "e869d201fa02d8973d08578a9e4ea2fb4df724dc47575455c455948f531be31c",
+    "notes": "Map-unit aggregate attributes. SQL: select * from muaggatt where mukey in ('124231','124241','124242','124246','124248','124249','124250','124251','124252','124254','124260','124262','124265','124269','124270','124271','124272','124275','124279','124280','124283')"
+  }
+]

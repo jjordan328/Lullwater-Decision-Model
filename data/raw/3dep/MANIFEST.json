@@ -1,0 +1,11 @@
+[
+  {
+    "file": "dem_3dep.tif",
+    "source": "USGS 3D Elevation Program (public domain)",
+    "url": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage",
+    "retrieved_utc": "2026-10-29T16:28:32Z",
+    "bytes": 10226089,
+    "sha256": "0169558f5d551c8c8c668533bd7aca90a5fb04305e70c149098ddc563fade1d8",
+    "notes": "1663x1534 px at 1.0 m; CRS EPSG:2240; elevation in metres; bilinear resampling by the service."
+  }
+]

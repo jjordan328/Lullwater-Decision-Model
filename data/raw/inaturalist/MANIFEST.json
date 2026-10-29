@@ -1,0 +1,11 @@
+[
+  {
+    "file": "inat_observations.jsonl",
+    "source": "iNaturalist API (each record carries its own license_code)",
+    "url": "https://api.inaturalist.org/v2/observations",
+    "retrieved_utc": "2026-10-29T18:06:16Z",
+    "bytes": 4814249,
+    "sha256": "89ebc00f6a51ba7f7643afb6a47b05f593f53b5b37ffe5427f859ace145aee6c",
+    "notes": "bbox swlat=33.792727 swlng=-84.324215 nelat=33.806560 nelng=-84.306261; 10240 observations; all quality grades."
+  }
+]

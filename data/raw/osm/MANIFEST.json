@@ -1,0 +1,20 @@
+[
+  {
+    "file": "lullwater_boundary.geojson",
+    "source": "OpenStreetMap via Nominatim (ODbL)",
+    "url": "https://nominatim.openstreetmap.org/lookup?osm_ids=W34803794",
+    "retrieved_utc": "2026-10-29T16:27:47Z",
+    "bytes": 4251,
+    "sha256": "800851ee0da964fbdbf08f1f0605f43748b8e3db8e67292ddb43665a00d46125",
+    "notes": "Candidate preserve boundary; not an official Emory boundary."
+  },
+  {
+    "file": "osm_trails_water.json",
+    "source": "OpenStreetMap via Overpass API (ODbL)",
+    "url": "https://overpass-api.de/api/interpreter",
+    "retrieved_utc": "2026-10-29T16:28:23Z",
+    "bytes": 348201,
+    "sha256": "cebf43fe66f1b562b0690bb13b7233aa4b728d0b3b621aea36b2519de3fe0345",
+    "notes": "bbox=33.792727,-84.324215,33.806560,-84.306261; query: '[out:json][timeout:120];\\n(\\n  way[\"highway\"~\"^(path|footway|track|bridleway|steps|cycleway)$\"](33.792727,-84.324215,33.806560,-84.306261);\\n  way[\"waterway\"](33.792727,-84.324215,33.806560,-84.306261);\\n  way[\"natural\"=\"water\"](33.792727,-84.324215,33.806560,-84.306261);\\n  relation[\"natural\"=\"water\"](33.792727,-84.324215,33.806560,-84.306261);\\n);\\nout geom tags;'"
+  }
+]

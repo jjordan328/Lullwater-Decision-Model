@@ -1,0 +1,20 @@
+[
+  {
+    "file": "nlcd_2021_impervious.tif",
+    "source": "USGS/MRLC National Land Cover Database (public domain)",
+    "url": "https://www.mrlc.gov/geoserver/mrlc_download/wcs?service=WCS&version=2.0.1&request=GetCoverage&coverageid=mrlc_download__NLCD_2021_Impervious_L48&subset=Lat(33.792727,33.806560)&subset=Long(-84.324215,-84.306261)&subsettingCRS=http://www.opengis.net/def/crs/EPSG/0/4326&format=image/geotiff",
+    "retrieved_utc": "2026-10-29T16:28:36Z",
+    "bytes": 6028,
+    "sha256": "7ba676e28bd33972d0ecf18b91088daa1eb4335b68e9e3c783aea6207a6f5e2b",
+    "notes": "Coverage mrlc_download__NLCD_2021_Impervious_L48; native CRS (Albers, 30 m)."
+  },
+  {
+    "file": "nlcd_2021_land_cover.tif",
+    "source": "USGS/MRLC National Land Cover Database (public domain)",
+    "url": "https://www.mrlc.gov/geoserver/mrlc_download/wcs?service=WCS&version=2.0.1&request=GetCoverage&coverageid=mrlc_download__NLCD_2021_Land_Cover_L48&subset=Lat(33.792727,33.806560)&subset=Long(-84.324215,-84.306261)&subsettingCRS=http://www.opengis.net/def/crs/EPSG/0/4326&format=image/geotiff",
+    "retrieved_utc": "2026-10-29T16:28:35Z",
+    "bytes": 6028,
+    "sha256": "b8effeca27085df07eb956dda49318ceff3d9d10cdb72e0f968fbd19c633517d",
+    "notes": "Coverage mrlc_download__NLCD_2021_Land_Cover_L48; native CRS (Albers, 30 m)."
+  }
+]
