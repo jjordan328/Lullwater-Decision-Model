@@ -1,0 +1,6 @@
+intervention_id,name,notes
+I0,No action (baseline),Required for every comparison
+I1,Invasive removal (privet / English ivy),With follow-up removal cycles; one-time vs. repeated as variants
+I2,Native replanting after removal,Can be combined with I1
+I3,Streambank stabilization,Floodplain/stream-adjacent patches only
+I4,Trail closure or rerouting,Reduces trampling/erosion; affects access metric

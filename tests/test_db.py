@@ -4,19 +4,30 @@ The test patches below are made-up shapes for checking code only, not data about
 """
 
 import geopandas as gpd
+import pytest
 from shapely.geometry import Polygon
 
-from lullwater.db import PATCH_SCHEMA, PROJECT_CRS, empty_patches, load_patches, save_patches, validate_patches
+from lullwater.db import (
+    PATCH_SCHEMA,
+    PROJECT_CRS,
+    empty_patches,
+    feet_to_m,
+    geometry_area_m2,
+    load_habitat_types,
+    load_patches,
+    save_patches,
+    validate_patches,
+)
 
 
 def make_test_patches() -> gpd.GeoDataFrame:
-    """Two valid fake patches (10 m squares) for exercising the validator."""
+    """Two valid fake patches (10 ft squares) for exercising the validator."""
     square = lambda x: Polygon([(x, 0), (x + 10, 0), (x + 10, 10), (x, 10)])
     return gpd.GeoDataFrame(
         {
             "patch_id": ["T1", "T2"],
-            "habitat_type": ["test_habitat", "test_habitat"],
-            "area_m2": [100.0, 100.0],
+            "habitat_type": ["mixed_forest", "wetland"],
+            "area_m2": [9.29, 9.29],
             "slope_mean": [1.0, 2.0],
             "soil_type": ["test_soil", None],
             "invasive_cover_pct": [10.0, None],
@@ -30,6 +41,30 @@ def make_test_patches() -> gpd.GeoDataFrame:
         geometry=[square(0), square(20)],
         crs=PROJECT_CRS,
     )
+
+
+def test_crs_is_georgia_west_feet():
+    crs = gpd.GeoSeries([], crs=PROJECT_CRS).crs
+    assert "Georgia West" in crs.name
+    assert crs.axis_info[0].unit_name == "US survey foot"
+
+
+def test_unit_conversions():
+    # 1 US survey foot = 1200/3937 m by definition (about 0.3048006 m).
+    assert feet_to_m(3937) == pytest.approx(1200)
+    # A 10 ft x 10 ft square is about 9.290 m2.
+    assert geometry_area_m2(make_test_patches()).iloc[0] == pytest.approx(9.2903, rel=1e-4)
+
+
+def test_habitat_types_file_has_emory_six():
+    assert load_habitat_types() == {
+        "oak_beech_hardwood",
+        "mature_hardwood",
+        "mixed_forest",
+        "floodplain_forest",
+        "wetland",
+        "turf",
+    }
 
 
 def test_empty_patches_has_schema_and_passes():
@@ -71,6 +106,19 @@ def test_duplicate_patch_id_is_caught():
     patches = make_test_patches()
     patches.loc[1, "patch_id"] = "T1"
     assert any("duplicate patch_id" in p for p in validate_patches(patches))
+
+
+def test_unknown_habitat_type_is_caught():
+    patches = make_test_patches()
+    patches.loc[0, "habitat_type"] = "prairie"
+    assert any("habitat_type" in p for p in validate_patches(patches))
+
+
+def test_added_habitat_type_is_accepted():
+    # Adding a row to habitat_types.csv (simulated here) makes the new type valid.
+    patches = make_test_patches()
+    patches.loc[0, "habitat_type"] = "pine_stand"
+    assert validate_patches(patches, habitat_types=load_habitat_types() | {"pine_stand"}) == []
 
 
 def test_percent_out_of_range_is_caught():

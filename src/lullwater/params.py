@@ -4,9 +4,10 @@ from pathlib import Path
 
 import pandas as pd
 
-from lullwater.db import PROJECT_ROOT
+from lullwater.db import PROJECT_ROOT, load_habitat_types
 
 PARAMS_PATH = PROJECT_ROOT / "data" / "parameters.csv"
+INTERVENTIONS_PATH = PROJECT_ROOT / "data" / "interventions.csv"
 
 # Column order from PROJECT_SPEC.md, Phase 2.
 PARAM_COLUMNS = [
@@ -27,10 +28,12 @@ PARAM_COLUMNS = [
 
 SOURCE_TYPES = {"literature", "staff", "faculty", "expert_guess", "placeholder"}
 
-# Intervention IDs from PROJECT_SPEC.md, Section 2 (draft). Blank = applies to all.
-INTERVENTION_IDS = {"I0", "I1", "I2", "I3", "I4"}
-
 REQUIRED_NON_BLANK = ["param_id", "description", "unit", "source", "source_type", "date_added"]
+
+
+def load_intervention_ids(path: Path = INTERVENTIONS_PATH) -> set[str]:
+    """Return the allowed intervention_id codes from data/interventions.csv (edit that file to add or change interventions)."""
+    return set(pd.read_csv(path, dtype="string")["intervention_id"].dropna().str.strip())
 
 
 def load_parameters(path: Path = PARAMS_PATH) -> pd.DataFrame:
@@ -44,8 +47,22 @@ def placeholder_ids(params: pd.DataFrame) -> list[str]:
     return params.loc[params["source_type"] == "placeholder", "param_id"].tolist()
 
 
-def validate_parameters(params: pd.DataFrame) -> list[str]:
+def blank_value_ids(params: pd.DataFrame) -> list[str]:
+    """Return the param_ids with no low/mid/high yet (the model must refuse to run if it needs one)."""
+    blank = params[["low", "mid", "high"]].isna().all(axis=1)
+    return params.loc[blank, "param_id"].tolist()
+
+
+def validate_parameters(
+    params: pd.DataFrame,
+    intervention_ids: set[str] | None = None,
+    habitat_types: set[str] | None = None,
+) -> list[str]:
     """Check the parameter table against the project rules; return a list of problems (empty = valid)."""
+    if intervention_ids is None:
+        intervention_ids = load_intervention_ids()
+    if habitat_types is None:
+        habitat_types = load_habitat_types()
     problems = []
 
     if list(params.columns) != PARAM_COLUMNS:
@@ -62,8 +79,12 @@ def validate_parameters(params: pd.DataFrame) -> list[str]:
         if pd.notna(row["source_type"]) and row["source_type"] not in SOURCE_TYPES:
             problems.append(f"{label}: source_type '{row['source_type']}' not in {sorted(SOURCE_TYPES)}")
 
-        if pd.notna(row["intervention_id"]) and row["intervention_id"] not in INTERVENTION_IDS:
-            problems.append(f"{label}: intervention_id '{row['intervention_id']}' not in {sorted(INTERVENTION_IDS)}")
+        # Blank intervention_id or habitat_type means the parameter applies to all.
+        if pd.notna(row["intervention_id"]) and row["intervention_id"] not in intervention_ids:
+            problems.append(f"{label}: intervention_id '{row['intervention_id']}' not in data/interventions.csv")
+
+        if pd.notna(row["habitat_type"]) and row["habitat_type"] not in habitat_types:
+            problems.append(f"{label}: habitat_type '{row['habitat_type']}' not in data/habitat_types.csv")
 
         if pd.notna(row["date_added"]) and pd.isna(pd.to_datetime(row["date_added"], format="%Y-%m-%d", errors="coerce")):
             problems.append(f"{label}: date_added must be YYYY-MM-DD")

@@ -7,11 +7,16 @@ import pandas as pd
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 GPKG_PATH = PROJECT_ROOT / "data" / "processed" / "lullwater.gpkg"
+HABITAT_TYPES_PATH = PROJECT_ROOT / "data" / "habitat_types.csv"
 PATCHES_LAYER = "patches"
 
-# Projected CRS so areas and distances are in metres.
-# NAD83 / UTM zone 16N covers Atlanta. (Open decision for Jack: confirm or change.)
-PROJECT_CRS = "EPSG:26916"
+# NAD83 / Georgia West (US survey feet). Chosen by Jack, 2026-10-29 (see docs/decisions.md).
+PROJECT_CRS = "EPSG:2240"
+
+# The CRS measures in US survey feet, but patch attributes are stored in metres
+# (area_m2, dist_*_m). Use these to convert geometry measurements.
+US_SURVEY_FOOT_M = 1200 / 3937  # metres per US survey foot (exact definition)
+SQ_FT_TO_M2 = US_SURVEY_FOOT_M**2
 
 # Patch attribute schema from PROJECT_SPEC.md, Phase 1: column name -> pandas dtype.
 PATCH_SCHEMA = {
@@ -36,6 +41,21 @@ PERCENT_COLUMNS = ["invasive_cover_pct", "canopy_cover_pct"]
 NON_NEGATIVE_COLUMNS = ["area_m2", "slope_mean", "dist_to_trail_m", "dist_to_stream_m"]
 
 
+def load_habitat_types(path: Path = HABITAT_TYPES_PATH) -> set[str]:
+    """Return the allowed habitat_type codes from data/habitat_types.csv (edit that file to add or change types)."""
+    return set(pd.read_csv(path, dtype="string")["habitat_type"].dropna().str.strip())
+
+
+def geometry_area_m2(patches: gpd.GeoDataFrame) -> pd.Series:
+    """Area of each patch geometry in square metres (converted from the CRS's square feet)."""
+    return patches.geometry.area * SQ_FT_TO_M2
+
+
+def feet_to_m(feet):
+    """Convert a length in US survey feet (the CRS unit) to metres."""
+    return feet * US_SURVEY_FOOT_M
+
+
 def empty_patches() -> gpd.GeoDataFrame:
     """Return an empty patches GeoDataFrame with the correct columns, dtypes, and CRS."""
     columns = {name: pd.Series(dtype=dtype) for name, dtype in PATCH_SCHEMA.items()}
@@ -53,8 +73,10 @@ def load_patches(path: Path = GPKG_PATH) -> gpd.GeoDataFrame:
     return gpd.read_file(path, layer=PATCHES_LAYER)
 
 
-def validate_patches(patches: gpd.GeoDataFrame) -> list[str]:
+def validate_patches(patches: gpd.GeoDataFrame, habitat_types: set[str] | None = None) -> list[str]:
     """Check a patches layer against the schema; return a list of problems (empty = valid)."""
+    if habitat_types is None:
+        habitat_types = load_habitat_types()
     problems = []
 
     missing = [c for c in PATCH_SCHEMA if c not in patches.columns]
@@ -83,6 +105,10 @@ def validate_patches(patches: gpd.GeoDataFrame) -> list[str]:
     duplicates = patches["patch_id"][patches["patch_id"].duplicated()].unique().tolist()
     if duplicates:
         problems.append(f"duplicate patch_id values: {duplicates}")
+
+    unknown = sorted(set(patches["habitat_type"].dropna()) - habitat_types)
+    if unknown:
+        problems.append(f"habitat_type values not in data/habitat_types.csv: {unknown}")
 
     for col in PERCENT_COLUMNS:
         bad = patches[col].notna() & ~patches[col].between(0, 100)

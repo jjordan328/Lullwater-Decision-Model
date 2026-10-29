@@ -20,3 +20,14 @@ python scripts/validate_gpkg.py          # check the patches layer against the s
 python scripts/validate_parameters.py    # check data/parameters.csv
 pytest                                   # run sanity tests
 ```
+
+## Editable lookup tables
+
+- `data/habitat_types.csv`: allowed `habitat_type` codes. Add a row to add a type.
+- `data/interventions.csv`: allowed `intervention_id` codes. Add a row to add an intervention.
+
+## Coordinates and units
+
+Geometries use NAD83 / Georgia West (EPSG:2240), which measures in US survey feet.
+Patch attributes are stored in metres; use `geometry_area_m2()` and `feet_to_m()` in
+`src/lullwater/db.py` to convert.

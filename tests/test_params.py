@@ -5,7 +5,15 @@ The numbers in these test rows are arbitrary, for checking code only. They are n
 
 import pandas as pd
 
-from lullwater.params import PARAM_COLUMNS, PARAMS_PATH, load_parameters, placeholder_ids, validate_parameters
+from lullwater.params import (
+    PARAM_COLUMNS,
+    PARAMS_PATH,
+    blank_value_ids,
+    load_intervention_ids,
+    load_parameters,
+    placeholder_ids,
+    validate_parameters,
+)
 
 
 def make_row(**overrides) -> dict:
@@ -34,6 +42,10 @@ def table(*rows) -> pd.DataFrame:
 
 def test_real_parameters_file_is_valid():
     assert validate_parameters(load_parameters(PARAMS_PATH)) == []
+
+
+def test_interventions_file_has_draft_ids():
+    assert load_intervention_ids() == {"I0", "I1", "I2", "I3", "I4"}
 
 
 def test_valid_row_passes():
@@ -74,6 +86,20 @@ def test_unknown_intervention_caught():
     assert any("intervention_id" in p for p in validate_parameters(table(make_row(intervention_id="I9"))))
 
 
+def test_added_intervention_accepted():
+    # Adding a row to interventions.csv (simulated here) makes the new ID valid.
+    df = table(make_row(intervention_id="I5"))
+    assert validate_parameters(df, intervention_ids=load_intervention_ids() | {"I5"}) == []
+
+
+def test_unknown_habitat_type_caught():
+    assert any("habitat_type" in p for p in validate_parameters(table(make_row(habitat_type="prairie"))))
+
+
+def test_known_habitat_type_accepted():
+    assert validate_parameters(table(make_row(habitat_type="floodplain_forest"))) == []
+
+
 def test_bad_date_caught():
     assert any("date_added" in p for p in validate_parameters(table(make_row(date_added="10/29/2026"))))
 
@@ -85,3 +111,8 @@ def test_duplicate_param_id_caught():
 def test_placeholder_ids_listed():
     df = table(make_row(), make_row(param_id="TEST_B", source_type="placeholder"))
     assert placeholder_ids(df) == ["TEST_B"]
+
+
+def test_blank_value_ids_listed():
+    df = table(make_row(), make_row(param_id="TEST_B", source_type="placeholder", low=None, mid=None, high=None))
+    assert blank_value_ids(df) == ["TEST_B"]
