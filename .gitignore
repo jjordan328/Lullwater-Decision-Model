@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+
+# Raw downloaded data stays out of Git (large, re-downloadable via scripts/)
+data/raw/*
+!data/raw/.gitkeep
+
+# Large or generated processed files; the empty schema GeoPackage is kept
+data/processed/*
+!data/processed/.gitkeep
+!data/processed/lullwater.gpkg
+
+# GeoPackage temp files
+*.gpkg-journal
+*.gpkg-wal
+*.gpkg-shm
+
+# OS / editors
+.DS_Store
+.vscode/
+.idea/
+
+# Secrets
+.env
