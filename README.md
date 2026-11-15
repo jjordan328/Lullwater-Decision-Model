@@ -44,7 +44,7 @@ python scripts/download_all.py     # runs every script below in order
 | `download_osm_features.py` | OpenStreetMap (Overpass) | `osm/osm_trails_water.json` (paths, streams, water) |
 | `download_3dep_dem.py` | USGS 3DEP dynamic elevation service | `3dep/dem_3dep.tif` (~1 m DEM, EPSG:2240, metres) |
 | `download_3dep_lidar.py` | USGS The National Map | `3dep_lidar/lidar_tiles.csv` (list only; `--download PROJECT` fetches tiles) |
-| `download_nlcd.py` | MRLC NLCD 2021 (WCS) | `nlcd/` land cover + impervious, native 30 m Albers |
+| `download_nlcd.py` | MRLC NLCD 2021 (WCS) | `nlcd/` land cover + impervious, native 30 m Albers (EPSG:5070) |
 | `download_soils.py` | USDA NRCS SSURGO (Soil Data Access) | `soils/` map units, aggregate attributes, components with K factor |
 | `download_nhd.py` | USGS NHDPlus HR | `nhd/` flowlines, waterbodies, areas |
 | `download_inaturalist.py` | iNaturalist API v2 | `inaturalist/inat_observations.jsonl` (all quality grades) |
@@ -53,3 +53,12 @@ python scripts/download_all.py     # runs every script below in order
 All scripts download the preserve boundary buffered by 250 m. Each folder gets a
 `MANIFEST.json` recording the URL, date, size, and SHA-256 of every file; the manifests
 are committed to Git, the data files are not.
+
+To check the downloaded rasters (pixel counts and values inside the preserve):
+
+```bash
+python scripts/summarize_rasters.py
+```
+
+Note: the NLCD impervious file labels 0 as "no data", but 0 means 0% impervious.
+`values_inside(..., zero_is_valid=True)` in `src/lullwater/rasters.py` handles this.

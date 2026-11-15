@@ -2,19 +2,19 @@
   {
     "file": "nlcd_2021_impervious.tif",
     "source": "USGS/MRLC National Land Cover Database (public domain)",
-    "url": "https://www.mrlc.gov/geoserver/mrlc_download/wcs?service=WCS&version=2.0.1&request=GetCoverage&coverageid=mrlc_download__NLCD_2021_Impervious_L48&subset=Lat(33.792727,33.806560)&subset=Long(-84.324215,-84.306261)&subsettingCRS=http://www.opengis.net/def/crs/EPSG/0/4326&format=image/geotiff",
-    "retrieved_utc": "2026-10-29T16:28:36Z",
-    "bytes": 6028,
-    "sha256": "7ba676e28bd33972d0ecf18b91088daa1eb4335b68e9e3c783aea6207a6f5e2b",
-    "notes": "Coverage mrlc_download__NLCD_2021_Impervious_L48; native CRS (Albers, 30 m)."
+    "url": "https://www.mrlc.gov/geoserver/mrlc_download/wcs?service=WCS&version=2.0.1&request=GetCoverage&coverageid=mrlc_download__NLCD_2021_Impervious_L48&subset=X(1070697.5,1072276.9)&subset=Y(1257763.9,1259314.5)&subsettingCRS=http://www.opengis.net/def/crs/EPSG/0/5070&format=image/geotiff",
+    "retrieved_utc": "2026-11-15T19:42:24Z",
+    "bytes": 11180,
+    "sha256": "d1554150415a08ae37922a6ea26934cdb0d3acc6ce989324d40f64a66d26ebe8",
+    "notes": "Coverage mrlc_download__NLCD_2021_Impervious_L48; native EPSG:5070, 30 m, 53x52 px; no resampling. Server marks 0 as nodata (wrong for impervious, where 0 = 0%)."
   },
   {
     "file": "nlcd_2021_land_cover.tif",
     "source": "USGS/MRLC National Land Cover Database (public domain)",
-    "url": "https://www.mrlc.gov/geoserver/mrlc_download/wcs?service=WCS&version=2.0.1&request=GetCoverage&coverageid=mrlc_download__NLCD_2021_Land_Cover_L48&subset=Lat(33.792727,33.806560)&subset=Long(-84.324215,-84.306261)&subsettingCRS=http://www.opengis.net/def/crs/EPSG/0/4326&format=image/geotiff",
-    "retrieved_utc": "2026-10-29T16:28:35Z",
-    "bytes": 6028,
-    "sha256": "b8effeca27085df07eb956dda49318ceff3d9d10cdb72e0f968fbd19c633517d",
-    "notes": "Coverage mrlc_download__NLCD_2021_Land_Cover_L48; native CRS (Albers, 30 m)."
+    "url": "https://www.mrlc.gov/geoserver/mrlc_download/wcs?service=WCS&version=2.0.1&request=GetCoverage&coverageid=mrlc_download__NLCD_2021_Land_Cover_L48&subset=X(1070697.5,1072276.9)&subset=Y(1257763.9,1259314.5)&subsettingCRS=http://www.opengis.net/def/crs/EPSG/0/5070&format=image/geotiff",
+    "retrieved_utc": "2026-11-15T19:42:24Z",
+    "bytes": 11180,
+    "sha256": "a11a04e49752d2985ef427516a7468533843cb35cc5ac2511b45dc1fe5598e23",
+    "notes": "Coverage mrlc_download__NLCD_2021_Land_Cover_L48; native EPSG:5070, 30 m, 53x52 px; no resampling. Server marks 0 as nodata (wrong for impervious, where 0 = 0%)."
   }
 ]
