@@ -103,7 +103,6 @@ Which table row fits each Map 7 habitat is Claude's judgement, pending Jack's ap
 | Disturbed | 0.042 / 0.10 / 0.15 | Table 10, no canopy: G 60%, G 40%, W 40% |
 | Wetland | 0.003 / 0.003 / 0.011 | Table 10, no canopy, 95%+: G, W (table not designed for wetlands) |
 | After removal (I1) | 0.0021 / 0.0084 / 0.027 | Table 10, trees 75% canopy, G 95%+ / 80% / 60%, × 0.7 |
-| Trail tread (new row) | 0.36 / 0.405 / 0.45 | Table 10, 0% ground cover, 75% tree canopy / no canopy |
 
 Open water has no C factor (no soil erosion).
 
@@ -117,6 +116,13 @@ Lake Tahoe, USA. *Journal of the American Water Resources Association* 45(1):1�
 mean 87% reduction in bank erosion (s.e. 4.2%); reduction in sediment added to the stream 69–100%.
 Values: low 0.69, mid 0.87, high 1.0. Caveat: modelled, not measured, and not a Piedmont stream.
 No Southeastern monitoring study was found.
+
+## TRAIL_EROSION_MULT
+
+Not sourced yet. Jack chose to keep the multiplier (2026-11-15) rather than a C factor for trail
+tread. For reference, AH 537 Table 10 gives C = 0.36–0.45 for bare ground (0% cover), which is roughly
+30–4,500 times the C of the surrounding habitats here, so no single multiplier follows from the
+handbook. A source that measures soil loss on trails relative to adjacent untrampled ground is needed.
 
 ## TRAIL_CORRIDOR_WIDTH
 
