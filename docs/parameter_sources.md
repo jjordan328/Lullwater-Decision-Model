@@ -127,3 +127,43 @@ handbook. A source that measures soil loss on trails relative to adjacent untram
 ## TRAIL_CORRIDOR_WIDTH
 
 Not sourced. Best measured directly on Lullwater trails (tread width at a sample of points).
+
+## Planting (I2)
+
+Sources:
+- **Steele, K.L., Kabrick, J.M., Dey, D.C., Jensen, R.G. (2013).** Restoring riparian forests in the
+  Missouri Ozarks. *Northern Journal of Applied Forestry* 30(3):109–117.
+  https://www.fs.usda.gov/nrs/pubs/jrnl/2013/nrs_2013_steele_001.pdf
+  4,501 seedlings of 13 bottomland species on old-field riparian sites, herbicide or cover-crop
+  weed control, ~3 m × 3 m spacing. First-year survival 93% overall, 84% after year 2; oaks 81–92%
+  after 2 years.
+- **Hilbert, D.R., Roman, L.A., Koeser, A.K., Vogt, J., van Doorn, N.S. (2019).** Urban tree
+  mortality: a literature review. *Arboriculture & Urban Forestry* 45(5):167–200.
+  https://www.fs.usda.gov/nrs/pubs/jrnl/2019/nrs_2019_hilbert_001.pdf
+  Planted cohorts, annual mortality: establishment phase (first 5 years) median 6.6–7.0%
+  (quartiles about 4–10%); post-establishment median 2.8–3.8%. Urban streets, yards and parks,
+  not forest restoration.
+- **NRCS Alabama Conservation Practice Standard 612, Tree/Shrub Establishment (January 2018).**
+  https://efotg.sc.egov.usda.gov/api/CPSFile/24950/612_AL_CPS_Tree-Shrub_Establishment_2018
+  Hardwoods at 300–700 trees per acre; 65% survival at the end of the first growing season is
+  acceptable. (Georgia's version could not be found online.)
+
+| Parameter | low / mid / high | Basis |
+|---|---|---|
+| PLANT_DENSITY (plants/acre) | 300 / 450 / 700 | AL 612 range; Steele spacing (1,111/ha) |
+| PLANT_SURVIVAL_Y1 | 0.65 / 0.93 / 0.96 | AL 612 acceptable minimum; Steele 93%; Hilbert 1st quartile |
+| PLANT_SURVIVAL_ANNUAL | 0.90 / 0.93 / 0.97 | Steele year 2 (84/93); Hilbert establishment median; Hilbert post-establishment median |
+
+Caveats: Steele et al. is Missouri old-field riparian ground with active weed control; Lullwater
+plantings would go into cleared privet ground under existing canopy (shadier, with deer browse
+not accounted for). An earlier Maryland study (Sweeney & Czapka 2004) reportedly found much lower
+survival without protection, but its PDF could not be retrieved, so it is not used.
+
+## Canopy (not yet sourced)
+
+- CANOPY_BASE_CHANGE: best measured locally by comparing canopy height models from the 2010 DeKalb
+  and 2018 statewide lidar (needs a point-cloud library, e.g. laspy; Jack to approve the dependency).
+  Hilbert et al. 2019 note 1–3% annual mortality for mature forest canopy trees, but that is
+  mortality, not net canopy change.
+- CANOPY_LOSS_PER_10PCT_INVASIVE, PLANT_YEARS_TO_CANOPY, CANOPY_GROWTH_PLANTED: no direct source
+  found; candidates are Environmental Sciences faculty (expert estimate) or the lidar comparison.
