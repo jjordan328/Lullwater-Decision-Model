@@ -1,0 +1,81 @@
+# Model structure (DRAFT, proposed by Claude 2026-11-15; not yet approved by Jack)
+
+Each patch steps forward one year at a time. Every rule below is a plain function in
+`src/lullwater/transitions.py` (Phase 3). Parameter IDs refer to rows in `data/parameters.csv`.
+Nothing here is final until Jack approves it and it is logged in `docs/decisions.md`.
+
+Notation: `I` = invasive cover (% of patch), `C` = native canopy cover (% of patch), `t` = year.
+
+## M1 Invasive cover
+
+**Spread (every year, every patch):** invasive cover grows fastest at middle values and
+levels off as the patch fills up (logistic growth).
+
+    I[t+1] = I[t] + INV_GROWTH_RATE × I[t] × (1 − I[t] / INV_MAX_COVER)
+
+**Removal (I1, in each treatment year):** a treatment removes a fixed fraction of the cover present.
+
+    I_after = I[t] × (1 − REMOVAL_EFFICACY)
+
+Regrowth after removal then follows the spread rule from the reduced cover. Follow-up cycles
+(e.g. every year for 3 years) are scenario settings, not parameters.
+
+**Starting cover:** from field data when available; otherwise `INV_INIT_COVER_DEFAULT`
+(flagged as a placeholder in every run).
+
+## M2 Native canopy cover
+
+**Background change (every year):** canopy changes by a fixed amount per year (net of growth,
+regeneration, and mortality), reduced where invasives are dense (English ivy loads and kills
+trees; privet suppresses tree seedlings).
+
+    C[t+1] = C[t] + CANOPY_BASE_CHANGE − CANOPY_LOSS_PER_10PCT_INVASIVE × (I[t] / 10)
+
+clamped to 0–100%.
+
+**Replanting (I2):** planted trees that survive add canopy once established.
+
+    surviving share after y years = PLANT_SURVIVAL_Y1 × PLANT_SURVIVAL_ANNUAL^(y − 1)
+    extra canopy per year (after PLANT_YEARS_TO_CANOPY) = CANOPY_GROWTH_PLANTED × surviving share
+
+`PLANT_DENSITY` and costs per plant set the cost of planting.
+
+## M3 Erosion risk (relative index, RUSLE-inspired)
+
+RUSLE estimates soil loss as A = R × K × LS × C × P. For comparing patches and scenarios
+within one preserve, rainfall erosivity R is the same everywhere, so it cancels out. The index is
+
+    erosion_index = K × LS × Cfactor × trail_multiplier × bank_multiplier
+
+rescaled to 0–1 across all patches in the baseline (no-action) year 0.
+
+- `K` (soil erodibility): from SSURGO data (`kwfact`), no parameter needed.
+- `LS` (slope length and steepness): from the 1 m DEM, no parameter needed.
+- `Cfactor` (cover): by habitat, `RUSLE_C_*` rows; in the year after invasive removal,
+  `RUSLE_C_AFTER_REMOVAL` (bare soil is temporarily exposed).
+- Trails: the part of a patch within `TRAIL_CORRIDOR_WIDTH` of an open trail gets
+  `TRAIL_EROSION_MULT`. Closing a trail (I4) removes that multiplier.
+- Streambanks (I3): in stabilized stream-side patches, the bank component is reduced by
+  `BANK_EROSION_REDUCTION`.
+
+## M4 Connectivity along the creek corridor
+
+A stream-side patch counts as "connected habitat" if its native canopy cover is at least
+`CONNECT_CANOPY_THRESHOLD`. The index is the share of creek-corridor length (NHD South Fork
+Peachtree Creek within the preserve) that runs through connected patches.
+
+## M5 Visitor access
+
+Length of open trail (from OSM) in metres. Closing a trail removes its length; rerouting adds the
+new length. No parameters beyond the trail layout chosen in each scenario.
+
+## Costs
+
+Costs are summed per scenario over the time horizon, using the `COST_*` and `LABOR_*` rows,
+optionally discounted at `DISCOUNT_RATE`. All costs in 2026 US dollars.
+
+## Uncertainty
+
+Each run samples every parameter from a triangular distribution (low, mid, high), as set in
+PROJECT_SPEC.md. Runs that use placeholder parameters print a warning listing them; runs that need
+a parameter with no values stop.
