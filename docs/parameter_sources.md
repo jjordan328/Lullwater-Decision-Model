@@ -78,3 +78,46 @@ follow-up was needed. So this efficacy is for the two-step package, not a single
 ## INV_INIT_COVER_DEFAULT
 
 Not sourced. Needs a field survey: no public dataset reports invasive cover for Lullwater.
+
+## Erosion cover factors (RUSLE C)
+
+Source: **Wischmeier, W.H., Smith, D.D. (1978).** *Predicting Rainfall Erosion Losses: A Guide to
+Conservation Planning.* USDA Agriculture Handbook 537.
+https://ars.usda.gov/ARSUserFiles/60600505/RUSLE/AH_537%20Predicting%20Rainfall%20Soil%20Losses.pdf
+
+- **Table 11** (undisturbed forest): 75–100% canopy with 90–100% duff → C = 0.0001–0.001;
+  45–70% canopy with 75–85% duff → 0.002–0.004.
+- **Table 10** (pasture, range, idle land): C by canopy type and height, and percent ground cover
+  (G = grass/litter, W = broadleaf weeds).
+- p.33: disturbed (grazed, burned, harvested) woodland uses Table 10, reduced by a factor of 0.7
+  for the forest's residual organic-matter effect.
+
+Which table row fits each Map 7 habitat is Claude's judgement, pending Jack's approval:
+
+| Parameter | low / mid / high | Table row used |
+|---|---|---|
+| Forest classes (oak, oak-beech, mixed, floodplain) | 0.0001 / 0.001 / 0.004 | Table 11 rows 1–2 (mid = top of row 1) |
+| Turf | 0.003 / 0.003 / 0.013 | Table 10, no canopy, grass 95%+ / 80% |
+| Turf with mature hardwood | 0.003 / 0.003 / 0.012 | Table 10, trees, 75% canopy, grass 95%+ / 80% |
+| Oldfield | 0.003 / 0.012 / 0.039 | Table 10, tall weeds/short brush 50% canopy: G 95%+, G 80%, W 80% |
+| Disturbed | 0.042 / 0.10 / 0.15 | Table 10, no canopy: G 60%, G 40%, W 40% |
+| Wetland | 0.003 / 0.003 / 0.011 | Table 10, no canopy, 95%+: G, W (table not designed for wetlands) |
+| After removal (I1) | 0.0021 / 0.0084 / 0.027 | Table 10, trees 75% canopy, G 95%+ / 80% / 60%, × 0.7 |
+| Trail tread (new row) | 0.36 / 0.405 / 0.45 | Table 10, 0% ground cover, 75% tree canopy / no canopy |
+
+Open water has no C factor (no soil erosion).
+
+## BANK_EROSION_REDUCTION
+
+**Simon, A., Bankhead, N.L., Mahacek, V., Langendoen, E.J. (2009).** Quantifying reductions of
+mass-failure frequency and sediment loadings from streambanks using toe protection and other means:
+Lake Tahoe, USA. *Journal of the American Water Resources Association* 45(1):1–17.
+
+1 m rock toe protection at 6 eroding sites, modelled with BSTEM using field-measured bank strength:
+mean 87% reduction in bank erosion (s.e. 4.2%); reduction in sediment added to the stream 69–100%.
+Values: low 0.69, mid 0.87, high 1.0. Caveat: modelled, not measured, and not a Piedmont stream.
+No Southeastern monitoring study was found.
+
+## TRAIL_CORRIDOR_WIDTH
+
+Not sourced. Best measured directly on Lullwater trails (tread width at a sample of points).
