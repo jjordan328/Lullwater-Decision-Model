@@ -28,6 +28,14 @@ USER_AGENT = "lullwater-model/0.1 (Emory University student research project)"
 DEFAULT_BUFFER_M = 250
 
 
+def retry_wait(err: Exception, attempt: int) -> int:
+    """Seconds to wait before retrying: longer when the server says we are sending too many requests (HTTP 429)."""
+    if isinstance(err, urllib.error.HTTPError) and err.code == 429:
+        retry_after = err.headers.get("Retry-After") if err.headers else None
+        return int(retry_after) if retry_after and retry_after.isdigit() else 60 * attempt
+    return 10 * attempt
+
+
 def fetch(url: str, dest: Path, params: dict | None = None, data: bytes | None = None,
           headers: dict | None = None, retries: int = 3, timeout: int = 180) -> Path:
     """Download url (GET, or POST if data is given) to dest, retrying on network errors."""
@@ -44,7 +52,7 @@ def fetch(url: str, dest: Path, params: dict | None = None, data: bytes | None =
         except RETRYABLE_ERRORS as err:
             if attempt == retries:
                 raise RuntimeError(f"failed to download {url}: {err}") from err
-            wait = 10 * attempt
+            wait = retry_wait(err, attempt)
             print(f"  download failed ({err}); retrying in {wait}s")
             time.sleep(wait)
 
@@ -63,7 +71,7 @@ def fetch_json(url: str, params: dict | None = None, data: bytes | None = None,
         except RETRYABLE_ERRORS as err:
             if attempt == retries:
                 raise RuntimeError(f"failed to fetch {url}: {err}") from err
-            wait = 10 * attempt
+            wait = retry_wait(err, attempt)
             print(f"  request failed ({err}); retrying in {wait}s")
             time.sleep(wait)
 

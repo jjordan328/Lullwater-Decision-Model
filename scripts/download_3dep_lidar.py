@@ -9,6 +9,7 @@ Run: python scripts/download_3dep_lidar.py                      # list tiles by 
 
 import argparse
 import csv
+import time
 from collections import defaultdict
 
 from lullwater.download import RAW_DIR, aoi_bbox, fetch, fetch_json, record_download
@@ -16,6 +17,7 @@ from lullwater.download import RAW_DIR, aoi_bbox, fetch, fetch_json, record_down
 URL = "https://tnmaccess.nationalmap.gov/api/v1/products"
 OUT_DIR = RAW_DIR / "3dep_lidar"
 TILE_LIST = OUT_DIR / "lidar_tiles.csv"
+PAUSE_S = 10  # seconds between tile downloads
 
 
 def project_name(title: str) -> str:
@@ -61,8 +63,9 @@ def main():
                 print(f"  [{i}/{len(tiles)}] {dest.name} already downloaded")
                 continue
             print(f"  [{i}/{len(tiles)}] downloading {dest.name}")
-            fetch(tile["downloadURL"], dest, timeout=600)
+            fetch(tile["downloadURL"], dest, timeout=600, retries=5)
             record_download(dest, "USGS 3D Elevation Program lidar (public domain)", tile["downloadURL"])
+            time.sleep(PAUSE_S)  # be polite: USGS rate-limits rapid downloads (HTTP 429)
 
 
 if __name__ == "__main__":

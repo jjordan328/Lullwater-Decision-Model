@@ -2,7 +2,8 @@
 
 Each patch is one connected zone of a single Map 7 habitat class (plus lakes/ponds from OSM).
 Attributes come from the downloaded data: slope from the 3DEP DEM, dominant soil from SSURGO,
-distances to OSM trails and NHD streams. Invasive and canopy cover are left blank: no source yet.
+distances to OSM trails and NHD streams, and canopy cover from the 2019 lidar (if
+scripts/build_canopy_height.py has been run). Invasive cover is left blank: no source yet.
 
 Also writes check files to data/processed/: map7_zones_check.png (original map beside the
 traced zones) and map7_trace_diagnostics.json.
@@ -17,6 +18,7 @@ import geopandas as gpd
 import numpy as np
 import rasterio
 
+from lullwater.canopy import canopy_cover_pct
 from lullwater.db import GPKG_PATH, PROJECT_CRS, PROJECT_ROOT, empty_patches, geometry_area_m2, save_patches, validate_patches
 from lullwater.download import load_boundary
 from lullwater.patch_attributes import (dominant_category, load_soil_polygons, load_streams, load_trails,
@@ -24,7 +26,9 @@ from lullwater.patch_attributes import (dominant_category, load_soil_polygons, l
 from lullwater.zones import MAP7_LEGEND, MAP7_PATH, OPEN_WATER, build_zones
 
 PROCESSED = PROJECT_ROOT / "data" / "processed"
-DATA_SOURCE = "Lullwater Comprehensive Management Plan (2002) Map 7, traced automatically; lakes from OSM"
+DATA_SOURCE = ("Zones: Lullwater Comprehensive Management Plan (2002) Map 7, traced automatically; lakes from OSM. "
+               "Canopy cover: USGS 3DEP lidar, April 2019 (leaf-on), share of 1 m cells with returns >= 5 m.")
+CANOPY_HEIGHT_PATH = PROJECT_ROOT / "data" / "processed" / "canopy_height_2019.tif"
 
 
 def check_image(labels: np.ndarray, path) -> None:
@@ -51,6 +55,16 @@ def check_image(labels: np.ndarray, path) -> None:
         dst.write(both.transpose(2, 0, 1))
 
 
+def canopy_from_lidar(zones: gpd.GeoDataFrame) -> list[float]:
+    """Canopy cover (%) from the 2019 lidar canopy height raster, or blank if it hasn't been built."""
+    if not CANOPY_HEIGHT_PATH.exists():
+        print("  canopy_height_2019.tif not found; canopy_cover_pct left blank "
+              "(run scripts/build_canopy_height.py first)")
+        return [np.nan] * len(zones)
+    with rasterio.open(CANOPY_HEIGHT_PATH) as src:
+        return canopy_cover_pct(zones, src.read(1), src.transform, src.crs)
+
+
 def main():
     if "--force" not in sys.argv and len(gpd.read_file(GPKG_PATH, layer="patches")) > 0:
         sys.exit(f"{GPKG_PATH} already has patches. Re-run with --force to rebuild them.")
@@ -71,7 +85,7 @@ def main():
         "slope_mean": mean_slope_percent(zones),
         "soil_type": dominant_category(zones, load_soil_polygons(), "muname"),
         "invasive_cover_pct": np.nan,
-        "canopy_cover_pct": np.nan,
+        "canopy_cover_pct": canopy_from_lidar(zones),
         "dist_to_trail_m": min_distance_m(zones, load_trails(preserve)),
         "dist_to_stream_m": min_distance_m(zones, load_streams()),
         "data_source": DATA_SOURCE,
@@ -94,7 +108,7 @@ def main():
           f"85th percentile {diagnostics['boundary_fit_p85_m']} m; pixel {diagnostics['pixel_size_m']} m")
     print(f"  total area {patches.area_m2.sum() / 4046.8564:.1f} acres")
     print(f"  check image: {PROCESSED / 'map7_zones_check.png'}")
-    print("  NOTE: invasive_cover_pct and canopy_cover_pct are blank (no source yet).")
+    print("  NOTE: invasive_cover_pct is blank (no source yet).")
 
 
 if __name__ == "__main__":
