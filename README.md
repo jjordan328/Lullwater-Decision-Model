@@ -62,3 +62,16 @@ python scripts/summarize_rasters.py
 
 Note: the NLCD impervious file labels 0 as "no data", but 0 means 0% impervious.
 `values_inside(..., zero_is_valid=True)` in `src/lullwater/rasters.py` handles this.
+
+## Building the patches
+
+```bash
+python scripts/build_patches.py --force
+```
+
+Patches are management units traced from Map 7 (Vegetation Plan) of the 2002 Lullwater
+Comprehensive Management Plan (`data/raw/emory/`). The script lines the scanned map up with
+the preserve boundary, reads each zone from its legend colour, adds Candler Lake and Biology
+Pond from OpenStreetMap, and computes slope, soil, and distances to trails and streams.
+Check the result in `data/processed/map7_zones_check.png` (original map beside the traced
+zones). Invasive and canopy cover are blank until sourced.

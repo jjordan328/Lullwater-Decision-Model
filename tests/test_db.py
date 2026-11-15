@@ -56,14 +56,19 @@ def test_unit_conversions():
     assert geometry_area_m2(make_test_patches()).iloc[0] == pytest.approx(9.2903, rel=1e-4)
 
 
-def test_habitat_types_file_has_emory_six():
+def test_habitat_types_file_has_map7_classes():
+    # Map 7 (2002 Vegetation Plan) classes plus open water.
     assert load_habitat_types() == {
+        "turf",
+        "turf_mature_hardwood",
+        "oak_hardwood",
         "oak_beech_hardwood",
-        "mature_hardwood",
         "mixed_forest",
         "floodplain_forest",
+        "disturbed",
         "wetland",
-        "turf",
+        "oldfield",
+        "open_water",
     }
 
 

@@ -7,5 +7,14 @@
     "bytes": 3735995,
     "sha256": "98f3e988e1ef0d9bb9a263a57e197bb76275a8b029d8567268568b9673dcd725",
     "notes": "Saved by Jack from the Emory Office of Sustainability site. Map 7 (p.24) = Vegetation Plan, basis for management-unit patches."
+  },
+  {
+    "file": "map7_vegetation_plan.jpg",
+    "source": "Lullwater Comprehensive Management Plan (2002), Map 7 Vegetation Plan",
+    "url": "https://sustainability.emory.edu/wp-content/uploads/2018/02/Lullwater_Comprehensive_Management_Plan.pdf",
+    "retrieved_utc": "2026-11-15T19:56:37Z",
+    "bytes": 115749,
+    "sha256": "2894684607021e68720a315964e629639996ef4c171818ce080297cd86b67f64",
+    "notes": "Embedded image extracted unchanged from PDF page 25 (printed p.24) with pypdf."
   }
 ]

@@ -17,6 +17,8 @@ data/raw/**
 data/processed/*
 !data/processed/.gitkeep
 !data/processed/lullwater.gpkg
+!data/processed/map7_zones_check.png
+!data/processed/map7_trace_diagnostics.json
 
 # GeoPackage temp files
 *.gpkg-journal

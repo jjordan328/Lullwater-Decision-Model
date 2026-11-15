@@ -1,7 +1,11 @@
 habitat_type,description,source
-oak_beech_hardwood,Oak and oak-beech hardwood forest,Emory-reported Lullwater habitat types (see PROJECT_SPEC.md Section 1)
-mature_hardwood,Mature hardwood forest,Emory-reported Lullwater habitat types (see PROJECT_SPEC.md Section 1)
-mixed_forest,Mixed forest,Emory-reported Lullwater habitat types (see PROJECT_SPEC.md Section 1)
-floodplain_forest,Floodplain forest,Emory-reported Lullwater habitat types (see PROJECT_SPEC.md Section 1)
-wetland,Wetlands,Emory-reported Lullwater habitat types (see PROJECT_SPEC.md Section 1)
-turf,Turf,Emory-reported Lullwater habitat types (see PROJECT_SPEC.md Section 1)
+turf,Turf (Map 7 class 2),"Lullwater Comprehensive Management Plan (2002), Map 7 Vegetation Plan"
+turf_mature_hardwood,Turf and mature hardwood (Map 7 class 3a),"Lullwater Comprehensive Management Plan (2002), Map 7 Vegetation Plan"
+oak_hardwood,Hardwood forest - oak dominant (Map 7 class 4a),"Lullwater Comprehensive Management Plan (2002), Map 7 Vegetation Plan"
+oak_beech_hardwood,Hardwood forest - oak beech dominant (Map 7 class 4b),"Lullwater Comprehensive Management Plan (2002), Map 7 Vegetation Plan"
+mixed_forest,Mixed forest (Map 7 class 5),"Lullwater Comprehensive Management Plan (2002), Map 7 Vegetation Plan"
+floodplain_forest,Floodplain forest (Map 7 class 6),"Lullwater Comprehensive Management Plan (2002), Map 7 Vegetation Plan"
+disturbed,Disturbed area (Map 7 class 8),"Lullwater Comprehensive Management Plan (2002), Map 7 Vegetation Plan"
+wetland,Wetland (Map 7 class 9),"Lullwater Comprehensive Management Plan (2002), Map 7 Vegetation Plan"
+oldfield,Oldfield (Map 7 class 10),"Lullwater Comprehensive Management Plan (2002), Map 7 Vegetation Plan"
+open_water,"Lakes and ponds (Candler Lake, Biology Pond); not a Map 7 class",OpenStreetMap water polygons

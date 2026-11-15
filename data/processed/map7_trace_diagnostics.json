@@ -1,0 +1,9 @@
+{
+  "pixel_size_m": 2.15,
+  "rotation_deg": -0.17,
+  "boundary_fit_median_m": 4.1,
+  "boundary_fit_p85_m": 14.7,
+  "line_or_text_pixels_share": 0.139,
+  "unmapped_paper_share": 0.023,
+  "zone_count": 29
+}
