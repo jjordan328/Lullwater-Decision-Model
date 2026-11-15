@@ -1,4 +1,4 @@
-# Model structure (DRAFT, proposed by Claude 2026-11-15; not yet approved by Jack)
+# Model structure (approved by Jack 2026-11-15; see docs/decisions.md)
 
 Each patch steps forward one year at a time. Every rule below is a plain function in
 `src/lullwater/transitions.py` (Phase 3). Parameter IDs refer to rows in `data/parameters.csv`.
