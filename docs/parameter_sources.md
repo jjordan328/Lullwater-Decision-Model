@@ -174,9 +174,9 @@ survival without protection, but its PDF could not be retrieved, so it is not us
   (University of Maryland), Value of Volunteer Time, released 21 April 2026:
   https://dogood.umd.edu/node/14965 . Georgia's 2025 value (national $36.14), from BLS private
   non-managerial wages plus 15.3% for fringe benefits. A valuation convention, so no range.
-- **DISCOUNT_RATE:** left for Jack. OMB's 2023 Circular A-4 used 2%; it was rescinded in early 2025
-  and the 2003 Circular A-4 (3% and 7%) reinstated. 0% (undiscounted) is also defensible for a
-  10–20-year campus plan. Running several rates as sensitivity cases is an option.
+- **DISCOUNT_RATE_3, DISCOUNT_RATE_7:** Jack chose both (2026-11-16). OMB Circular A-4 (2003),
+  reinstated in 2025 after the 2023 revision (2%) was rescinded. Each run uses one fixed rate;
+  results are reported at both.
 - **Practice costs (removal, planting, streambank, trails):** intended source is the NRCS Georgia
   EQIP payment schedule (practices 314, 315, 490, 612, 580, 575). Georgia's schedule could not be
   found online; South Carolina's FY26 schedule was found but nrcs.usda.gov was not responding on

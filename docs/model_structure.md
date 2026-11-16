@@ -76,7 +76,7 @@ new length. No parameters beyond the trail layout chosen in each scenario.
 ## Costs
 
 Costs are summed per scenario over the time horizon, using the `COST_*` and `LABOR_*` rows,
-optionally discounted at `DISCOUNT_RATE`. All costs in 2026 US dollars.
+discounted at 3% and at 7% (`DISCOUNT_RATE_3`, `DISCOUNT_RATE_7`; OMB Circular A-4, 2003), reported side by side. All costs in 2026 US dollars.
 
 ## Uncertainty
 
