@@ -29,7 +29,11 @@ Regrowth after removal then follows the spread rule from the reduced cover. Foll
 regeneration, and mortality), reduced where invasives are dense (English ivy loads and kills
 trees; privet suppresses tree seedlings).
 
-    C[t+1] = C[t] + CANOPY_BASE_CHANGE − CANOPY_LOSS_PER_10PCT_INVASIVE × (I[t] / 10)
+    C[t+1] = C[t] + CANOPY_BASE_CHANGE_<group> − CANOPY_LOSS_PER_10PCT_INVASIVE × (I[t] / 10)
+
+where <group> is FOREST for oak, oak-beech, mixed and floodplain forest patches and OPEN for the other
+land patches (Jack, 2026-11-16). Both rates are measured at Lullwater from the USFS Tree Canopy Cover
+series 2011–2021 (`scripts/canopy_trend.py`).
 
 clamped to 0–100%.
 

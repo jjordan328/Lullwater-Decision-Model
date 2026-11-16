@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 
 from lullwater import transitions as tr
+from lullwater.canopy import FOREST_HABITATS
 from lullwater.db import PROJECT_CRS, US_SURVEY_FOOT_M, load_patches
 from lullwater.download import load_boundary
 from lullwater.interventions import Scenario, validate_scenario
@@ -29,7 +30,8 @@ NON_LAND_HABITATS = {"open_water"}
 
 DISCOUNT_RATE_IDS = ("DISCOUNT_RATE_3", "DISCOUNT_RATE_7")
 
-CORE_PARAMETERS = ["INV_GROWTH_RATE", "INV_MAX_COVER", "CANOPY_BASE_CHANGE", "CANOPY_LOSS_PER_10PCT_INVASIVE",
+CORE_PARAMETERS = ["INV_GROWTH_RATE", "INV_MAX_COVER", "CANOPY_BASE_CHANGE_FOREST", "CANOPY_BASE_CHANGE_OPEN",
+                   "CANOPY_LOSS_PER_10PCT_INVASIVE",
                    "TRAIL_CORRIDOR_WIDTH", "TRAIL_EROSION_MULT", "CONNECT_CANOPY_THRESHOLD", *DISCOUNT_RATE_IDS]
 INTERVENTION_PARAMETERS = {
     "I1": ["REMOVAL_EFFICACY", "RUSLE_C_AFTER_REMOVAL", "COST_REMOVAL_INITIAL", "COST_REMOVAL_FOLLOWUP",
@@ -156,6 +158,8 @@ def run_scenario(landscape: Landscape, scenario: Scenario, p: dict[str, float],
     invasive[land & np.isnan(invasive)] = p.get("INV_INIT_COVER_DEFAULT", np.nan)
     invasive[~land] = 0.0
     canopy = patches["canopy_cover_pct"].to_numpy(float).copy()
+    is_forest = patches["habitat_type"].isin(FOREST_HABITATS).to_numpy()
+    base_change = np.where(is_forest, p["CANOPY_BASE_CHANGE_FOREST"], p["CANOPY_BASE_CHANGE_OPEN"])
     k = np.nan_to_num(patches["k_factor"].to_numpy(float))
     ls = np.nan_to_num(patches["ls_factor"].to_numpy(float))
     c_habitat = np.array([p.get(f"RUSLE_C_{h.upper()}", np.nan) if e else 0.0
@@ -251,7 +255,7 @@ def run_scenario(landscape: Landscape, scenario: Scenario, p: dict[str, float],
                                                                          p["PLANT_SURVIVAL_ANNUAL"]))
                        for py in planted_years[i])
             new_canopy[i] = tr.clamp_percent(tr.canopy_background_change(
-                canopy[i], invasive[i], p["CANOPY_BASE_CHANGE"], p["CANOPY_LOSS_PER_10PCT_INVASIVE"]) + gain)
+                canopy[i], invasive[i], base_change[i], p["CANOPY_LOSS_PER_10PCT_INVASIVE"]) + gain)
         canopy = new_canopy
         for i in np.flatnonzero(land):
             invasive[i] = tr.invasive_spread(invasive[i], p["INV_GROWTH_RATE"], p["INV_MAX_COVER"])

@@ -19,6 +19,7 @@ data/processed/*
 !data/processed/lullwater.gpkg
 !data/processed/map7_zones_check.png
 !data/processed/map7_trace_diagnostics.json
+!data/processed/canopy_trend_tcc.json
 
 # GeoPackage temp files
 *.gpkg-journal

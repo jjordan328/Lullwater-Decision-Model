@@ -16,7 +16,7 @@ from lullwater.simulate import (M2_PER_ACRE, Landscape, MissingParameters, check
 
 TEST_PARAMS = {
     "INV_GROWTH_RATE": 0.3, "INV_MAX_COVER": 60.0, "INV_INIT_COVER_DEFAULT": 20.0,
-    "CANOPY_BASE_CHANGE": 0.0, "CANOPY_LOSS_PER_10PCT_INVASIVE": 0.0,
+    "CANOPY_BASE_CHANGE_FOREST": 0.0, "CANOPY_BASE_CHANGE_OPEN": 0.0, "CANOPY_LOSS_PER_10PCT_INVASIVE": 0.0,
     "TRAIL_CORRIDOR_WIDTH": 2.0, "TRAIL_EROSION_MULT": 5.0, "CONNECT_CANOPY_THRESHOLD": 70.0,
     "DISCOUNT_RATE_3": 0.03, "DISCOUNT_RATE_7": 0.07,
     "RUSLE_C_OAK_HARDWOOD": 0.001, "RUSLE_C_TURF": 0.003,
@@ -128,6 +128,13 @@ def test_planting_adds_canopy_only_after_establishment():
     assert out["cost_by_year"][1] == pytest.approx(400 * a * 5 + 100 * a)  # plants + first year's maintenance
 
 
+def test_forest_and_open_patches_use_their_own_canopy_rates():
+    params = {**TEST_PARAMS, "CANOPY_BASE_CHANGE_FOREST": -1.0, "CANOPY_BASE_CHANGE_OPEN": 2.0}
+    out = run_scenario(make_landscape(), BASELINE, params, horizon=1)
+    assert out["per_patch"]["canopy_pct"][1, 0] == pytest.approx(89.0)  # oak forest
+    assert out["per_patch"]["canopy_pct"][1, 1] == pytest.approx(52.0)  # turf (open)
+
+
 def test_connectivity_counts_creek_patches_above_threshold():
     out = run_scenario(make_landscape(), BASELINE, TEST_PARAMS, horizon=1)
     assert out["metrics"]["connectivity"][0] == 0.0  # the only creek patch has 50% canopy, below 70%
@@ -151,9 +158,9 @@ def test_sampling_stays_in_range_and_keeps_fixed_values():
 
 
 def test_run_stops_when_a_needed_parameter_is_blank():
-    table = make_table(TEST_PARAMS, blank={"CANOPY_BASE_CHANGE"})
-    with pytest.raises(MissingParameters, match="CANOPY_BASE_CHANGE"):
-        check_parameters(table, ["CANOPY_BASE_CHANGE", "INV_GROWTH_RATE"])
+    table = make_table(TEST_PARAMS, blank={"CANOPY_BASE_CHANGE_FOREST"})
+    with pytest.raises(MissingParameters, match="CANOPY_BASE_CHANGE_FOREST"):
+        check_parameters(table, ["CANOPY_BASE_CHANGE_FOREST", "INV_GROWTH_RATE"])
 
 
 def test_monte_carlo_warns_about_placeholders_and_summarizes():

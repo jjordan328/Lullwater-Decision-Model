@@ -126,7 +126,14 @@ handbook. A source that measures soil loss on trails relative to adjacent untram
 
 ## TRAIL_CORRIDOR_WIDTH
 
-Not sourced. Best measured directly on Lullwater trails (tread width at a sample of points).
+Source: **Marion, J.L., Olive, N. (2006).** *Assessing and Understanding Trail Degradation: Results from
+Big South Fork National River and Recreational Area.* National Park Service Final Research Report
+(USGS). https://pubs.usgs.gov/unnumbered/5200309/research_feb2006.pdf
+
+Table 6 (point sampling, n = 827): mean tread width bike 23.8 in (0.60 m), hiking 32.1 in (0.82 m,
+95% CI 30.0–34.2 in), horse 81.3 in, ATV 104.3 in, all trails 59.6 in (1.51 m). Low/mid/high =
+0.60 / 0.82 / 1.51 m. Lullwater's OSM trails are footways and paths (4,647 m) plus 34 m of cycleway,
+so the hiking mean is the mid value. A tread-width survey at Lullwater would replace this.
 
 ## Planting (I2)
 
@@ -161,12 +168,23 @@ survival without protection, but its PDF could not be retrieved, so it is not us
 
 ## Canopy (not yet sourced)
 
-- CANOPY_BASE_CHANGE: best measured locally by comparing canopy height models from the 2010 DeKalb
-  and 2018 statewide lidar (needs a point-cloud library, e.g. laspy; Jack to approve the dependency).
-  Hilbert et al. 2019 note 1–3% annual mortality for mature forest canopy trees, but that is
-  mortality, not net canopy change.
+- **CANOPY_BASE_CHANGE_FOREST / _OPEN** (Jack chose separate rates, 2026-11-16): measured at Lullwater
+  from the USDA Forest Service / NLCD Tree Canopy Cover series, v2021-4, annual 2011–2021, 30 m (MRLC,
+  `scripts/download_tree_canopy.py`; trend from `scripts/canopy_trend.py`). Least-squares slope of the yearly
+  mean canopy of cells inside each group's patches; low/high = 95% confidence interval (t, 9 df).
+  Forest: −0.276 %-points/yr (−0.480 to −0.072). Open land: +0.481 (+0.289 to +0.673). All land: −0.171
+  (−0.365 to +0.024). The forest series is flat at ~84% through 2017, drops ~3 points in 2018 and partly
+  recovers by 2021, so the forest slope rests largely on that one step (cause not checked; a storm is one
+  possibility). These are net changes under current conditions, including today's invasives, so they overlap
+  with the invasive penalty. The 2010 vs 2019 lidar comparison was rejected (leaf-off vs leaf-on).
 - CANOPY_LOSS_PER_10PCT_INVASIVE, PLANT_YEARS_TO_CANOPY, CANOPY_GROWTH_PLANTED: no direct source
-  found; candidates are Environmental Sciences faculty (expert estimate) or the lidar comparison.
+  found. Closest evidence: Ulyshen, Horn & Hanula (2022), *Front. Ecol. Evol.* 10:832268, Oconee River
+  floodplains, Georgia Piedmont: 13 years after privet removal, native basal area was 24% higher than in
+  still-invaded plots (34.7 vs 28.1 m²/ha) and regenerating stems ~4× more abundant, but growth of existing
+  trees did not differ. So privet mainly suppresses regeneration rather than killing canopy trees; no canopy
+  cover was measured. They also describe privet reaching ~10 m in these floodplains, above the 5 m lidar
+  canopy threshold, so lidar canopy in privet-dominated floodplain may include privet.
+  Candidates: candidates are Environmental Sciences faculty (expert estimate) or the lidar comparison.
 
 ## Costs
 
@@ -181,3 +199,10 @@ survival without protection, but its PDF could not be retrieved, so it is not us
   EQIP payment schedule (practices 314, 315, 490, 612, 580, 575). Georgia's schedule could not be
   found online; South Carolina's FY26 schedule was found but nrcs.usda.gov was not responding on
   2026-11-15. Still to do. Emory grounds contractor quotes would be better local sources.
+
+## CONNECT_CANOPY_THRESHOLD
+
+Fixed at 60% (low = mid = high; Jack, 2026-11-16). US National Vegetation Classification definition of
+Forest, "trees with their crowns overlapping (generally forming 60 to 100 percent cover)"; Woodland is
+25–60%. Quoted from BLM Instruction Memorandum 2013-111, Attachment 2, *Glossary of Terms for United States
+National Vegetation Classification*. https://blm.gov/sites/blm.gov/files/uploads/IM2013-111_att2.pdf

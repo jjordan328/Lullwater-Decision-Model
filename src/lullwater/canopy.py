@@ -61,3 +61,30 @@ def canopy_cover_pct(patches: gpd.GeoDataFrame, heights: np.ndarray, transform, 
         cells = heights[inside]
         result.append(float(100 * np.nan_to_num(cells >= threshold_m).mean()) if cells.size else float("nan"))
     return result
+
+
+# Habitats counted as forest for the canopy trend (Jack chose separate forest / open rates, 2026-11-16).
+# All other land habitats (turf, turf_mature_hardwood, disturbed, wetland, oldfield) are "open".
+FOREST_HABITATS = {"oak_hardwood", "oak_beech_hardwood", "mixed_forest", "floodplain_forest"}
+
+# Two-sided 95% Student t critical values by degrees of freedom (standard table).
+T_975 = {1: 12.706, 2: 4.303, 3: 3.182, 4: 2.776, 5: 2.571, 6: 2.447, 7: 2.365, 8: 2.306, 9: 2.262, 10: 2.228,
+         11: 2.201, 12: 2.179, 13: 2.160, 14: 2.145, 15: 2.131, 16: 2.120, 17: 2.110, 18: 2.101, 19: 2.093,
+         20: 2.086, 25: 2.060, 30: 2.042}
+
+
+def linear_trend(years, values) -> tuple[float, float]:
+    """Least-squares slope of values over years, and the half-width of its 95% confidence interval."""
+    x, y = np.asarray(years, float), np.asarray(values, float)
+    slope, intercept = np.polyfit(x, y, 1)
+    resid = y - (intercept + slope * x)
+    df = len(x) - 2
+    se = np.sqrt((resid ** 2).sum() / df / ((x - x.mean()) ** 2).sum())
+    t = T_975[min(T_975, key=lambda k: abs(k - df))]
+    return float(slope), float(t * se)
+
+
+def mean_inside(raster: np.ndarray, transform, shapes) -> float:
+    """Mean of the raster cells whose centres fall inside any of the shapes (NaN cells ignored)."""
+    inside = geometry_mask(list(shapes), out_shape=raster.shape, transform=transform, invert=True)
+    return float(np.nanmean(raster[inside])) if inside.any() else float("nan")

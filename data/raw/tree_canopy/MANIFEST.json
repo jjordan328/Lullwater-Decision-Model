@@ -1,0 +1,101 @@
+[
+  {
+    "file": "tcc_2011.tif",
+    "source": "USDA Forest Service / MRLC NLCD Tree Canopy Cover (public domain)",
+    "url": "https://www.mrlc.gov/geoserver/mrlc_download/wcs?service=WCS&version=2.0.1&request=GetCoverage&coverageid=mrlc_download__nlcd_tcc_conus_2011_v2021-4&subset=X(1070697.5,1072276.9)&subset=Y(1257763.9,1259314.5)&subsettingCRS=http://www.opengis.net/def/crs/EPSG/0/5070&format=image/geotiff",
+    "retrieved_utc": "2026-11-16T16:53:22Z",
+    "bytes": 11180,
+    "sha256": "bcfdacf7f7d2beb1287ea58ea480943f31463eb9fe172a05ffca6858b4cb9955",
+    "notes": "Coverage mrlc_download__nlcd_tcc_conus_2011_v2021-4; native EPSG:5070, 30 m, 53x52 px. 254/255 = background/no data."
+  },
+  {
+    "file": "tcc_2012.tif",
+    "source": "USDA Forest Service / MRLC NLCD Tree Canopy Cover (public domain)",
+    "url": "https://www.mrlc.gov/geoserver/mrlc_download/wcs?service=WCS&version=2.0.1&request=GetCoverage&coverageid=mrlc_download__nlcd_tcc_conus_2012_v2021-4&subset=X(1070697.5,1072276.9)&subset=Y(1257763.9,1259314.5)&subsettingCRS=http://www.opengis.net/def/crs/EPSG/0/5070&format=image/geotiff",
+    "retrieved_utc": "2026-11-16T16:53:23Z",
+    "bytes": 11180,
+    "sha256": "8b96575cf2fa0ac9979fd8d7e704f90b82ddce151c90524a1737dc1d40908b3e",
+    "notes": "Coverage mrlc_download__nlcd_tcc_conus_2012_v2021-4; native EPSG:5070, 30 m, 53x52 px. 254/255 = background/no data."
+  },
+  {
+    "file": "tcc_2013.tif",
+    "source": "USDA Forest Service / MRLC NLCD Tree Canopy Cover (public domain)",
+    "url": "https://www.mrlc.gov/geoserver/mrlc_download/wcs?service=WCS&version=2.0.1&request=GetCoverage&coverageid=mrlc_download__nlcd_tcc_conus_2013_v2021-4&subset=X(1070697.5,1072276.9)&subset=Y(1257763.9,1259314.5)&subsettingCRS=http://www.opengis.net/def/crs/EPSG/0/5070&format=image/geotiff",
+    "retrieved_utc": "2026-11-16T16:53:23Z",
+    "bytes": 11180,
+    "sha256": "039fe9210e302a0b95709005faae1b7bbf9c8d81ef900ce41349723e0c02e84d",
+    "notes": "Coverage mrlc_download__nlcd_tcc_conus_2013_v2021-4; native EPSG:5070, 30 m, 53x52 px. 254/255 = background/no data."
+  },
+  {
+    "file": "tcc_2014.tif",
+    "source": "USDA Forest Service / MRLC NLCD Tree Canopy Cover (public domain)",
+    "url": "https://www.mrlc.gov/geoserver/mrlc_download/wcs?service=WCS&version=2.0.1&request=GetCoverage&coverageid=mrlc_download__nlcd_tcc_conus_2014_v2021-4&subset=X(1070697.5,1072276.9)&subset=Y(1257763.9,1259314.5)&subsettingCRS=http://www.opengis.net/def/crs/EPSG/0/5070&format=image/geotiff",
+    "retrieved_utc": "2026-11-16T16:53:23Z",
+    "bytes": 11180,
+    "sha256": "cec22a5272cde6f2f0d9f1f5b466b5b542b6960fa98335f94ba4d0d5a60cef03",
+    "notes": "Coverage mrlc_download__nlcd_tcc_conus_2014_v2021-4; native EPSG:5070, 30 m, 53x52 px. 254/255 = background/no data."
+  },
+  {
+    "file": "tcc_2015.tif",
+    "source": "USDA Forest Service / MRLC NLCD Tree Canopy Cover (public domain)",
+    "url": "https://www.mrlc.gov/geoserver/mrlc_download/wcs?service=WCS&version=2.0.1&request=GetCoverage&coverageid=mrlc_download__nlcd_tcc_conus_2015_v2021-4&subset=X(1070697.5,1072276.9)&subset=Y(1257763.9,1259314.5)&subsettingCRS=http://www.opengis.net/def/crs/EPSG/0/5070&format=image/geotiff",
+    "retrieved_utc": "2026-11-16T16:53:24Z",
+    "bytes": 11180,
+    "sha256": "b14c654d6932fd47e5b87b8fe4614159f461b6b97e278f33e738cf301811f2d0",
+    "notes": "Coverage mrlc_download__nlcd_tcc_conus_2015_v2021-4; native EPSG:5070, 30 m, 53x52 px. 254/255 = background/no data."
+  },
+  {
+    "file": "tcc_2016.tif",
+    "source": "USDA Forest Service / MRLC NLCD Tree Canopy Cover (public domain)",
+    "url": "https://www.mrlc.gov/geoserver/mrlc_download/wcs?service=WCS&version=2.0.1&request=GetCoverage&coverageid=mrlc_download__nlcd_tcc_conus_2016_v2021-4&subset=X(1070697.5,1072276.9)&subset=Y(1257763.9,1259314.5)&subsettingCRS=http://www.opengis.net/def/crs/EPSG/0/5070&format=image/geotiff",
+    "retrieved_utc": "2026-11-16T16:53:24Z",
+    "bytes": 11180,
+    "sha256": "243b3bd5ba678d68e5e0df09469c86298d859761b5fea45a1ff48987d11ab14d",
+    "notes": "Coverage mrlc_download__nlcd_tcc_conus_2016_v2021-4; native EPSG:5070, 30 m, 53x52 px. 254/255 = background/no data."
+  },
+  {
+    "file": "tcc_2017.tif",
+    "source": "USDA Forest Service / MRLC NLCD Tree Canopy Cover (public domain)",
+    "url": "https://www.mrlc.gov/geoserver/mrlc_download/wcs?service=WCS&version=2.0.1&request=GetCoverage&coverageid=mrlc_download__nlcd_tcc_conus_2017_v2021-4&subset=X(1070697.5,1072276.9)&subset=Y(1257763.9,1259314.5)&subsettingCRS=http://www.opengis.net/def/crs/EPSG/0/5070&format=image/geotiff",
+    "retrieved_utc": "2026-11-16T16:53:24Z",
+    "bytes": 11180,
+    "sha256": "449cdc5679269eb2f6ef5f0dec60e75f59a86e22d58a3dbccafbedf2341c6b5d",
+    "notes": "Coverage mrlc_download__nlcd_tcc_conus_2017_v2021-4; native EPSG:5070, 30 m, 53x52 px. 254/255 = background/no data."
+  },
+  {
+    "file": "tcc_2018.tif",
+    "source": "USDA Forest Service / MRLC NLCD Tree Canopy Cover (public domain)",
+    "url": "https://www.mrlc.gov/geoserver/mrlc_download/wcs?service=WCS&version=2.0.1&request=GetCoverage&coverageid=mrlc_download__nlcd_tcc_conus_2018_v2021-4&subset=X(1070697.5,1072276.9)&subset=Y(1257763.9,1259314.5)&subsettingCRS=http://www.opengis.net/def/crs/EPSG/0/5070&format=image/geotiff",
+    "retrieved_utc": "2026-11-16T16:53:25Z",
+    "bytes": 11180,
+    "sha256": "e9d2443528a5195bb74190bb1e38787387c7b1692780b9b571a795379ec00eb9",
+    "notes": "Coverage mrlc_download__nlcd_tcc_conus_2018_v2021-4; native EPSG:5070, 30 m, 53x52 px. 254/255 = background/no data."
+  },
+  {
+    "file": "tcc_2019.tif",
+    "source": "USDA Forest Service / MRLC NLCD Tree Canopy Cover (public domain)",
+    "url": "https://www.mrlc.gov/geoserver/mrlc_download/wcs?service=WCS&version=2.0.1&request=GetCoverage&coverageid=mrlc_download__nlcd_tcc_conus_2019_v2021-4&subset=X(1070697.5,1072276.9)&subset=Y(1257763.9,1259314.5)&subsettingCRS=http://www.opengis.net/def/crs/EPSG/0/5070&format=image/geotiff",
+    "retrieved_utc": "2026-11-16T16:53:25Z",
+    "bytes": 11180,
+    "sha256": "ff618c77d546ea6ffb0cdc35f5ebdfe1d2e6d483c2fafe7a70314ae1ca42a86c",
+    "notes": "Coverage mrlc_download__nlcd_tcc_conus_2019_v2021-4; native EPSG:5070, 30 m, 53x52 px. 254/255 = background/no data."
+  },
+  {
+    "file": "tcc_2020.tif",
+    "source": "USDA Forest Service / MRLC NLCD Tree Canopy Cover (public domain)",
+    "url": "https://www.mrlc.gov/geoserver/mrlc_download/wcs?service=WCS&version=2.0.1&request=GetCoverage&coverageid=mrlc_download__nlcd_tcc_conus_2020_v2021-4&subset=X(1070697.5,1072276.9)&subset=Y(1257763.9,1259314.5)&subsettingCRS=http://www.opengis.net/def/crs/EPSG/0/5070&format=image/geotiff",
+    "retrieved_utc": "2026-11-16T16:53:25Z",
+    "bytes": 11180,
+    "sha256": "41131921e12365c1a4f1fe0c3a78fd8dc195e633ac6c9ed0121ad0ff033de794",
+    "notes": "Coverage mrlc_download__nlcd_tcc_conus_2020_v2021-4; native EPSG:5070, 30 m, 53x52 px. 254/255 = background/no data."
+  },
+  {
+    "file": "tcc_2021.tif",
+    "source": "USDA Forest Service / MRLC NLCD Tree Canopy Cover (public domain)",
+    "url": "https://www.mrlc.gov/geoserver/mrlc_download/wcs?service=WCS&version=2.0.1&request=GetCoverage&coverageid=mrlc_download__nlcd_tcc_conus_2021_v2021-4&subset=X(1070697.5,1072276.9)&subset=Y(1257763.9,1259314.5)&subsettingCRS=http://www.opengis.net/def/crs/EPSG/0/5070&format=image/geotiff",
+    "retrieved_utc": "2026-11-16T16:53:25Z",
+    "bytes": 11180,
+    "sha256": "566a19165b0a639aeb755cf69892e4e2b29de32e3f15a842054d91bc62ebbd63",
+    "notes": "Coverage mrlc_download__nlcd_tcc_conus_2021_v2021-4; native EPSG:5070, 30 m, 53x52 px. 254/255 = background/no data."
+  }
+]

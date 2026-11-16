@@ -9,7 +9,7 @@ from pyproj import CRS
 from rasterio.transform import from_origin
 from shapely.geometry import box
 
-from lullwater.canopy import canopy_cover_pct, max_height_grid
+from lullwater.canopy import canopy_cover_pct, linear_trend, max_height_grid, mean_inside
 
 GRID_CRS = "EPSG:5070"  # metres, so ground and point heights share units
 
@@ -65,3 +65,14 @@ def test_buildings_are_not_canopy(tmp_path):
     pts = write_points(tmp_path / "c.las", [(0.5, 3.5, 112.0), (1.5, 3.5, 112.0)], [5, 6])  # 6 = building
     heights = max_height_grid([pts], dem)
     assert heights[0, 0] == pytest.approx(12.0, abs=0.01) and np.isnan(heights[0, 1])
+
+
+def test_linear_trend_recovers_slope_with_zero_interval_for_perfect_line():
+    slope, half = linear_trend([2011, 2012, 2013, 2014], [80.0, 79.5, 79.0, 78.5])
+    assert slope == pytest.approx(-0.5) and half == pytest.approx(0.0, abs=1e-9)
+
+
+def test_mean_inside_ignores_nan_cells():
+    grid = np.array([[10.0, np.nan], [30.0, 50.0]])
+    shapes = gpd.GeoSeries([box(0, 0, 1, 2)], crs=GRID_CRS)  # left column only
+    assert mean_inside(grid, from_origin(0, 2, 1, 1), shapes) == pytest.approx(20.0)
