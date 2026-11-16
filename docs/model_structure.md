@@ -64,7 +64,8 @@ rescaled to 0–1 across all patches in the baseline (no-action) year 0.
 
 ## M4 Connectivity along the creek corridor
 
-A stream-side patch counts as "connected habitat" if its native canopy cover is at least
+Stream-side patches are the land patches the NHD creek line crosses (P01, P04, P08, P11; Jack,
+2026-11-16). A stream-side patch counts as "connected habitat" if its native canopy cover is at least
 `CONNECT_CANOPY_THRESHOLD`. The index is the share of creek-corridor length (NHD South Fork
 Peachtree Creek within the preserve) that runs through connected patches.
 
