@@ -48,6 +48,14 @@ def planted_canopy_gain(years_since_planting: int, years_to_canopy: float, growt
 
 # M3 Erosion risk (relative index)
 
+def bare_trail_erosion_mult(c_bare_trail: float, c_cover: float) -> float:
+    """How many times more erodible bare trail tread is than the patch's own cover: C_bare / C_cover (at least 1).
+
+    Jack chose to base trail erosion on RUSLE bare-soil C (2026-11-16).
+    """
+    return max(c_bare_trail / c_cover, 1.0) if c_cover > 0 else 1.0
+
+
 def trail_multiplier(share_in_trail_corridor: float, trail_erosion_mult: float) -> float:
     """Patch-wide erosion multiplier when part of the patch lies in an open trail's trampled corridor."""
     return 1 + share_in_trail_corridor * (trail_erosion_mult - 1)

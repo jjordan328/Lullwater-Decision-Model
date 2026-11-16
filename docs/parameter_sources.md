@@ -125,12 +125,14 @@ mean 87% reduction in bank erosion (s.e. 4.2%); reduction in sediment added to t
 Values: low 0.69, mid 0.87, high 1.0. Caveat: modelled, not measured, and not a Piedmont stream.
 No Southeastern monitoring study was found.
 
-## TRAIL_EROSION_MULT
+## RUSLE_C_BARE_TRAIL (replaces TRAIL_EROSION_MULT)
 
-Not sourced yet. Jack chose to keep the multiplier (2026-11-15) rather than a C factor for trail
-tread. For reference, AH 537 Table 10 gives C = 0.36–0.45 for bare ground (0% cover), which is roughly
-30–4,500 times the C of the surrounding habitats here, so no single multiplier follows from the
-handbook. A source that measures soil loss on trails relative to adjacent untrampled ground is needed.
+Jack chose to base trail erosion on bare soil (2026-11-16), after no study comparing hiking-trail erosion
+with untrampled ground could be found and opened. Source: Wischmeier & Smith (1978), AH 537, Table 10, 0%
+ground cover: trees without low brush (drop height 13 ft) at 75% canopy C = 0.36 (low), 50% canopy 0.39
+(mid), no appreciable canopy 0.45 (high). The trail-corridor multiplier is C_bare / C_patch, about 90–4,500×
+under forest, 30–150× on turf and wetland, 3–10× on disturbed ground. This likely overstates erosion from
+compacted, well-used tread (bare-soil C assumes loose bare soil).
 
 ## TRAIL_CORRIDOR_WIDTH
 
@@ -185,8 +187,14 @@ survival without protection, but its PDF could not be retrieved, so it is not us
   recovers by 2021, so the forest slope rests largely on that one step (cause not checked; a storm is one
   possibility). These are net changes under current conditions, including today's invasives, so they overlap
   with the invasive penalty. The 2010 vs 2019 lidar comparison was rejected (leaf-off vs leaf-on).
-- CANOPY_LOSS_PER_10PCT_INVASIVE, PLANT_YEARS_TO_CANOPY, CANOPY_GROWTH_PLANTED: no direct source
-  found. Closest evidence: Ulyshen, Horn & Hanula (2022), *Front. Ecol. Evol.* 10:832268, Oconee River
+- **CANOPY_LOSS_PER_10PCT_INVASIVE = 0.108 / 0.218 / 0.339 %-points per year per 10% invasive cover**
+  (Jack chose the Oconee study, 2026-11-16; derivation by Claude). Basal area 13 years after privet removal:
+  restored 34.73 ± 0.76, still-invaded 28.05 ± 2.66 m²/ha, a 19.2% deficit (9.6–28.5% using ± values).
+  Assumes canopy cover scales with basal area. Penalty = deficit × 91.2% (Lullwater forest lidar canopy,
+  area-weighted) / 13 years / (privet cover / 10), with privet cover 62.3 / 62 / 59% (INV_MAX_COVER sources).
+  Privet in floodplain only; English ivy is not covered. Because the canopy trends were measured with today's
+  invasives present, this penalty double-counts their current effect.
+- PLANT_YEARS_TO_CANOPY, CANOPY_GROWTH_PLANTED: no direct source found. Evidence on privet: Ulyshen, Horn & Hanula (2022), *Front. Ecol. Evol.* 10:832268, Oconee River
   floodplains, Georgia Piedmont: 13 years after privet removal, native basal area was 24% higher than in
   still-invaded plots (34.7 vs 28.1 m²/ha) and regenerating stems ~4× more abundant, but growth of existing
   trees did not differ. So privet mainly suppresses regeneration rather than killing canopy trees; no canopy

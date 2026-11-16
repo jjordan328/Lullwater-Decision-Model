@@ -17,7 +17,7 @@ from lullwater.simulate import (M2_PER_ACRE, Landscape, MissingParameters, check
 TEST_PARAMS = {
     "INV_GROWTH_RATE": 0.3, "INV_MAX_COVER": 60.0, "INV_INIT_COVER_DEFAULT": 20.0,
     "CANOPY_BASE_CHANGE_FOREST": 0.0, "CANOPY_BASE_CHANGE_OPEN": 0.0, "CANOPY_LOSS_PER_10PCT_INVASIVE": 0.0,
-    "TRAIL_CORRIDOR_WIDTH": 2.0, "TRAIL_EROSION_MULT": 5.0, "CONNECT_CANOPY_THRESHOLD": 70.0,
+    "TRAIL_CORRIDOR_WIDTH": 2.0, "RUSLE_C_BARE_TRAIL": 0.4, "CONNECT_CANOPY_THRESHOLD": 70.0,
     "DISCOUNT_RATE_3": 0.03, "DISCOUNT_RATE_7": 0.07,
     "RUSLE_C_OAK_HARDWOOD": 0.001, "RUSLE_C_TURF": 0.003,
     "REMOVAL_EFFICACY": 0.9, "RUSLE_C_AFTER_REMOVAL": 0.01,
@@ -165,9 +165,9 @@ def test_run_stops_when_a_needed_parameter_is_blank():
 
 def test_monte_carlo_warns_about_placeholders_and_summarizes():
     land = make_landscape()
-    table = make_table(TEST_PARAMS, placeholders={"TRAIL_EROSION_MULT"})
+    table = make_table(TEST_PARAMS, placeholders={"RUSLE_C_BARE_TRAIL"})
     scenarios = [BASELINE, Scenario("remove", [Action("I1", years=(1,), patch_ids=("P01", "P02"))])]
-    with pytest.warns(UserWarning, match="TRAIL_EROSION_MULT"):
+    with pytest.warns(UserWarning, match="RUSLE_C_BARE_TRAIL"):
         results = monte_carlo(land, scenarios, table, n_runs=20, horizon=4)
     runs = results[BASELINE.name]["metrics"]["invasive_pct"]
     assert runs.shape == (20, 5) and runs[:, 4].std() > 0  # growth rate varies between runs

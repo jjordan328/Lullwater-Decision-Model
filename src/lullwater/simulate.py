@@ -32,7 +32,7 @@ DISCOUNT_RATE_IDS = ("DISCOUNT_RATE_3", "DISCOUNT_RATE_7")
 
 CORE_PARAMETERS = ["INV_GROWTH_RATE", "INV_MAX_COVER", "CANOPY_BASE_CHANGE_FOREST", "CANOPY_BASE_CHANGE_OPEN",
                    "CANOPY_LOSS_PER_10PCT_INVASIVE",
-                   "TRAIL_CORRIDOR_WIDTH", "TRAIL_EROSION_MULT", "CONNECT_CANOPY_THRESHOLD", *DISCOUNT_RATE_IDS]
+                   "TRAIL_CORRIDOR_WIDTH", "RUSLE_C_BARE_TRAIL", "CONNECT_CANOPY_THRESHOLD", *DISCOUNT_RATE_IDS]
 INTERVENTION_PARAMETERS = {
     "I1": ["REMOVAL_EFFICACY", "RUSLE_C_AFTER_REMOVAL", "COST_REMOVAL_INITIAL", "COST_REMOVAL_FOLLOWUP",
            "LABOR_REMOVAL_INITIAL"],
@@ -180,7 +180,7 @@ def run_scenario(landscape: Landscape, scenario: Scenario, p: dict[str, float],
     def raw_erosion(removed_now: np.ndarray) -> np.ndarray:
         c = np.where(removed_now, p.get("RUSLE_C_AFTER_REMOVAL", np.nan), c_habitat)
         share = corridor()
-        raw = np.array([tr.erosion_raw(k[i], ls[i], c[i], tr.trail_multiplier(share[i], p["TRAIL_EROSION_MULT"]),
+        raw = np.array([tr.erosion_raw(k[i], ls[i], c[i], tr.trail_multiplier(share[i], tr.bare_trail_erosion_mult(p["RUSLE_C_BARE_TRAIL"], c[i])),
                                        tr.bank_multiplier(stabilized[i], p.get("BANK_EROSION_REDUCTION", 0.0)))
                         for i in range(n)])
         return np.where(eroding, raw, np.nan)

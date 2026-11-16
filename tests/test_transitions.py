@@ -2,7 +2,7 @@
 
 import pytest
 
-from lullwater.transitions import (bank_multiplier, canopy_background_change, clamp_percent, corridor_connectivity, erosion_index,
+from lullwater.transitions import (bank_multiplier, bare_trail_erosion_mult, canopy_background_change, clamp_percent, corridor_connectivity, erosion_index,
                                    erosion_raw, invasive_removal, invasive_spread, open_trail_length,
                                    planted_canopy_gain, planted_surviving_share, trail_multiplier)
 
@@ -122,3 +122,17 @@ def test_connectivity_empty_corridor_is_zero():
 
 def test_closing_a_trail_removes_its_length():
     assert open_trail_length([200, 150, 50], [True, False, True]) == 250
+
+
+def test_bare_trail_multiplier_is_ratio_of_cover_factors():
+    assert bare_trail_erosion_mult(0.4, 0.001) == pytest.approx(400)
+
+
+def test_bare_trail_multiplier_never_below_one():
+    assert bare_trail_erosion_mult(0.4, 0.6) == 1.0
+
+
+def test_trail_corridor_gives_bare_soil_c_on_its_share():
+    c_patch, c_bare, share = 0.001, 0.4, 0.1
+    effective = c_patch * trail_multiplier(share, bare_trail_erosion_mult(c_bare, c_patch))
+    assert effective == pytest.approx(0.9 * c_patch + 0.1 * c_bare)
