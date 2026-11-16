@@ -71,3 +71,45 @@ def test_no_canopy_from_plantings_before_establishment():
 
 def test_canopy_gain_scales_with_survival_after_establishment():
     assert planted_canopy_gain(6, years_to_canopy=5, growth_planted=2.0, surviving_share=0.8) == pytest.approx(1.6)
+
+
+# M3 Erosion
+
+from lullwater.transitions import corridor_connectivity, erosion_index, erosion_raw, open_trail_length, trail_multiplier
+
+
+def test_no_trail_means_no_extra_erosion():
+    assert trail_multiplier(0.0, trail_erosion_mult=5) == 1.0
+
+
+def test_trail_multiplier_scales_with_share_in_corridor():
+    assert trail_multiplier(0.25, trail_erosion_mult=5) == pytest.approx(2.0)
+
+
+def test_erosion_raw_is_product_of_factors():
+    assert erosion_raw(0.3, 2.0, 0.01, trail_mult=2.0) == pytest.approx(0.012)
+
+
+def test_erosion_index_is_one_for_worst_baseline_patch():
+    assert erosion_index(0.012, baseline_max_raw=0.012) == 1.0
+    assert erosion_index(0.006, baseline_max_raw=0.012) == 0.5
+
+
+def test_lower_cover_factor_lowers_erosion():
+    assert erosion_raw(0.3, 2.0, 0.001) < erosion_raw(0.3, 2.0, 0.01)
+
+
+# M4 Connectivity
+
+def test_connectivity_counts_corridor_length_above_threshold():
+    assert corridor_connectivity([100, 300], canopies=[80, 40], threshold=50) == pytest.approx(0.25)
+
+
+def test_connectivity_empty_corridor_is_zero():
+    assert corridor_connectivity([], [], threshold=50) == 0.0
+
+
+# M5 Access
+
+def test_closing_a_trail_removes_its_length():
+    assert open_trail_length([200, 150, 50], [True, False, True]) == 250

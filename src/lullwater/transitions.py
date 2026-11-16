@@ -44,3 +44,38 @@ def planted_canopy_gain(years_since_planting: int, years_to_canopy: float, growt
     if years_since_planting < years_to_canopy:
         return 0.0
     return growth_planted * surviving_share
+
+
+# M3 Erosion risk (relative index)
+
+def trail_multiplier(share_in_trail_corridor: float, trail_erosion_mult: float) -> float:
+    """Patch-wide erosion multiplier when part of the patch lies in an open trail's trampled corridor."""
+    return 1 + share_in_trail_corridor * (trail_erosion_mult - 1)
+
+
+def erosion_raw(k_factor: float, ls_factor: float, c_factor: float, trail_mult: float = 1.0) -> float:
+    """RUSLE-style erosion score: soil erodibility x slope x cover x trail effect (rainfall cancels out)."""
+    return k_factor * ls_factor * c_factor * trail_mult
+
+
+def erosion_index(raw: float, baseline_max_raw: float) -> float:
+    """Erosion score rescaled so the most erosion-prone patch in the no-action year 0 scores 1."""
+    return raw / baseline_max_raw if baseline_max_raw > 0 else 0.0
+
+
+# M4 Connectivity
+
+def corridor_connectivity(corridor_lengths_m: list[float], canopies: list[float], threshold: float) -> float:
+    """Share of creek-corridor length running through stream-side patches with canopy >= threshold."""
+    total = sum(corridor_lengths_m)
+    if total == 0:
+        return 0.0
+    connected = sum(length for length, canopy in zip(corridor_lengths_m, canopies) if canopy >= threshold)
+    return connected / total
+
+
+# M5 Visitor access
+
+def open_trail_length(trail_lengths_m: list[float], is_open: list[bool]) -> float:
+    """Total length (m) of trails that are open."""
+    return sum(length for length, open_ in zip(trail_lengths_m, is_open) if open_)
