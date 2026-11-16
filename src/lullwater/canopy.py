@@ -9,8 +9,8 @@ import rasterio
 from pyproj import Transformer
 from rasterio.features import geometry_mask
 
-# LAS classes left out of canopy height: 7 = low noise, 17 = bridge deck, 18 = high noise.
-EXCLUDED_CLASSES = (7, 17, 18)
+# LAS classes left out of canopy height: 6 = building, 7 = low noise, 17 = bridge deck, 18 = high noise.
+EXCLUDED_CLASSES = (6, 7, 17, 18)
 
 # Height (m) a cell's tallest return must reach to count as tree canopy. Chosen above the height
 # of Chinese privet (up to ~3 m; Hanula et al. 2009 rating scale) so dense privet is not counted as
@@ -50,10 +50,14 @@ def max_height_grid(laz_paths: list[Path], dem_path: Path) -> np.ndarray:
 
 def canopy_cover_pct(patches: gpd.GeoDataFrame, heights: np.ndarray, transform, crs,
                      threshold_m: float = CANOPY_HEIGHT_M) -> list[float]:
-    """Percent of each patch's lidar-covered cells whose tallest return is at least threshold_m."""
+    """Percent of each patch's cells whose tallest return is at least threshold_m.
+
+    Cells with no lidar returns count as no canopy: they are almost all open water, which reflects
+    few pulses, and leaving them out would make lakes look tree-covered (only overhanging trees remain).
+    """
     result = []
     for geom in patches.to_crs(crs).geometry:
         inside = geometry_mask([geom], out_shape=heights.shape, transform=transform, invert=True)
-        cells = heights[inside & ~np.isnan(heights)]
-        result.append(float(100 * (cells >= threshold_m).mean()) if cells.size else float("nan"))
+        cells = heights[inside]
+        result.append(float(100 * np.nan_to_num(cells >= threshold_m).mean()) if cells.size else float("nan"))
     return result

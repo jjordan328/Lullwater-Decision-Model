@@ -55,6 +55,13 @@ def test_noise_points_are_ignored(tmp_path):
 def test_canopy_cover_counts_cells_at_or_above_threshold():
     heights = np.array([[10.0, 2.0], [6.0, np.nan]])
     patch = gpd.GeoDataFrame(geometry=[box(0, 0, 2, 2)], crs=GRID_CRS)
-    # 3 cells have lidar; 2 of them are >= 5 m.
+    # 4 cells; 2 are >= 5 m; the cell with no lidar (e.g. open water) counts as no canopy.
     cover = canopy_cover_pct(patch, heights, from_origin(0, 2, 1, 1), GRID_CRS, threshold_m=5.0)
-    assert cover[0] == pytest.approx(100 * 2 / 3)
+    assert cover[0] == pytest.approx(50.0)
+
+
+def test_buildings_are_not_canopy(tmp_path):
+    dem = write_dem(tmp_path / "dem.tif")
+    pts = write_points(tmp_path / "c.las", [(0.5, 3.5, 112.0), (1.5, 3.5, 112.0)], [5, 6])  # 6 = building
+    heights = max_height_grid([pts], dem)
+    assert heights[0, 0] == pytest.approx(12.0, abs=0.01) and np.isnan(heights[0, 1])

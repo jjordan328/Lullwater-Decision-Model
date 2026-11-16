@@ -1,0 +1,83 @@
+[
+  {
+    "file": "USGS_LPC_GA_Statewide_2018_B18_DRRA_e1070n1257.laz",
+    "source": "USGS 3D Elevation Program lidar (public domain)",
+    "url": "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/GA_Statewide_2018_B18_DRRA/GA_Statewide_B3_2018/LAZ/USGS_LPC_GA_Statewide_2018_B18_DRRA_e1070n1257.laz",
+    "retrieved_utc": "2026-11-15T20:28:46Z",
+    "bytes": 17618344,
+    "sha256": "cff008143f0deb06bdf765c5043c76d753ff336fd35f1b236b0a1c8686e2b799",
+    "notes": ""
+  },
+  {
+    "file": "USGS_LPC_GA_Statewide_2018_B18_DRRA_e1070n1258.laz",
+    "source": "USGS 3D Elevation Program lidar (public domain)",
+    "url": "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/GA_Statewide_2018_B18_DRRA/GA_Statewide_B3_2018/LAZ/USGS_LPC_GA_Statewide_2018_B18_DRRA_e1070n1258.laz",
+    "retrieved_utc": "2026-11-15T20:32:07Z",
+    "bytes": 22351274,
+    "sha256": "5b5812bba1f8b67ae43ad36cca466713ed08985776929110bd78d48b0f83931b",
+    "notes": ""
+  },
+  {
+    "file": "USGS_LPC_GA_Statewide_2018_B18_DRRA_e1070n1259.laz",
+    "source": "USGS 3D Elevation Program lidar (public domain)",
+    "url": "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/GA_Statewide_2018_B18_DRRA/GA_Statewide_B3_2018/LAZ/USGS_LPC_GA_Statewide_2018_B18_DRRA_e1070n1259.laz",
+    "retrieved_utc": "2026-11-15T20:38:22Z",
+    "bytes": 32662497,
+    "sha256": "397e5db5421490fa9e64fbd59fbdeff6f3361149d1ed2eec719cf13a6ef66fe1",
+    "notes": ""
+  },
+  {
+    "file": "USGS_LPC_GA_Statewide_2018_B18_DRRA_e1071n1257.laz",
+    "source": "USGS 3D Elevation Program lidar (public domain)",
+    "url": "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/GA_Statewide_2018_B18_DRRA/GA_Statewide_B3_2018/LAZ/USGS_LPC_GA_Statewide_2018_B18_DRRA_e1071n1257.laz",
+    "retrieved_utc": "2026-11-15T20:41:38Z",
+    "bytes": 17551476,
+    "sha256": "47edd51aae4aa60e13ea23a0e549db370c9fdd082f04c3db6b478227e6dc22b3",
+    "notes": ""
+  },
+  {
+    "file": "USGS_LPC_GA_Statewide_2018_B18_DRRA_e1071n1258.laz",
+    "source": "USGS 3D Elevation Program lidar (public domain)",
+    "url": "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/GA_Statewide_2018_B18_DRRA/GA_Statewide_B3_2018/LAZ/USGS_LPC_GA_Statewide_2018_B18_DRRA_e1071n1258.laz",
+    "retrieved_utc": "2026-11-16T01:50:49Z",
+    "bytes": 31026578,
+    "sha256": "c34bc7789b65ca1a9e2115c63fbf52c7d4a4144a745ca9d80cc4cb689c0cc607",
+    "notes": "Downloaded with resumable curl (size checked against USGS listing)."
+  },
+  {
+    "file": "USGS_LPC_GA_Statewide_2018_B18_DRRA_e1071n1259.laz",
+    "source": "USGS 3D Elevation Program lidar (public domain)",
+    "url": "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/GA_Statewide_2018_B18_DRRA/GA_Statewide_B3_2018/LAZ/USGS_LPC_GA_Statewide_2018_B18_DRRA_e1071n1259.laz",
+    "retrieved_utc": "2026-11-16T01:50:49Z",
+    "bytes": 30373984,
+    "sha256": "54229053e9d6580403e434f92d123a097f9f5e277ceeb96a0b67ae0b253c2b65",
+    "notes": "Downloaded with resumable curl (size checked against USGS listing)."
+  },
+  {
+    "file": "USGS_LPC_GA_Statewide_2018_B18_DRRA_e1072n1257.laz",
+    "source": "USGS 3D Elevation Program lidar (public domain)",
+    "url": "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/GA_Statewide_2018_B18_DRRA/GA_Statewide_B3_2018/LAZ/USGS_LPC_GA_Statewide_2018_B18_DRRA_e1072n1257.laz",
+    "retrieved_utc": "2026-11-16T01:50:49Z",
+    "bytes": 20498654,
+    "sha256": "7e9f91c48d8535f5b4d9f85481b8c6fc8fbf2829416a5d4b966ca8211b2f7fc8",
+    "notes": "Downloaded with resumable curl (size checked against USGS listing)."
+  },
+  {
+    "file": "USGS_LPC_GA_Statewide_2018_B18_DRRA_e1072n1258.laz",
+    "source": "USGS 3D Elevation Program lidar (public domain)",
+    "url": "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/GA_Statewide_2018_B18_DRRA/GA_Statewide_B3_2018/LAZ/USGS_LPC_GA_Statewide_2018_B18_DRRA_e1072n1258.laz",
+    "retrieved_utc": "2026-11-16T01:50:49Z",
+    "bytes": 24935620,
+    "sha256": "1185e70f62745a2706603ba5855b28a2fbd9481cee69f89b16d57df5512d4fff",
+    "notes": "Downloaded with resumable curl (size checked against USGS listing)."
+  },
+  {
+    "file": "USGS_LPC_GA_Statewide_2018_B18_DRRA_e1072n1259.laz",
+    "source": "USGS 3D Elevation Program lidar (public domain)",
+    "url": "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/GA_Statewide_2018_B18_DRRA/GA_Statewide_B3_2018/LAZ/USGS_LPC_GA_Statewide_2018_B18_DRRA_e1072n1259.laz",
+    "retrieved_utc": "2026-11-16T01:50:50Z",
+    "bytes": 29924814,
+    "sha256": "51ae5db39175e99043a89f4458b9c1b78a2f58e69b92b0a4ea40c6b6c8a41053",
+    "notes": "Downloaded with resumable curl (size checked against USGS listing)."
+  }
+]

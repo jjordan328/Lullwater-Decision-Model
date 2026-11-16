@@ -32,3 +32,5 @@ data/processed/*
 
 # Secrets
 .env
+!data/raw/*/*/
+!data/raw/*/*/MANIFEST.json
