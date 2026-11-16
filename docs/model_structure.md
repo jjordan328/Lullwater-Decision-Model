@@ -104,7 +104,12 @@ discounted at 3% and at 7% (`DISCOUNT_RATE_3`, `DISCOUNT_RATE_7`; OMB Circular A
   (`LABOR_REMOVAL_INITIAL` × `VOLUNTEER_HOUR_VALUE`) is reported separately, not added to cost.
 - Trail rerouting (part of I4) is not simulated yet: it needs the new trail's route.
 - Scenarios: built in the dashboard (Jack, 2026-11-16); until then, Python objects in
-  `src/lullwater/interventions.py`.
+  `src/lullwater/interventions.py`. Draft starter scenarios (Claude, pending Jack's review), from the 2002
+  plan's recommendations: S1 floodplain privet removal (P01, P03, P11) in years 1–2; S2 the same plus
+  follow-up every 3 years (5, 8, 11, 14, 17); S3 maintained removal on every land patch with starting
+  invasive cover ≥ 30%; S4 = S2 + replanting the floodplain patches in year 2; S5 streambank stabilization
+  on the creek patches (P01, P04, P08, P11) in year 1; S6 = S4 + S5. Trail closure (I4) is left out until
+  its cost is known.
 
 ## Uncertainty
 

@@ -197,3 +197,17 @@ def test_invalid_scenarios_are_reported():
     problems = validate_scenario(bad, {"P01", "P02"}, {"P02"}, {"way/1"}, horizon=20)
     text = " ".join(problems)
     assert "outside 1-20" in text and "P99" in text and "does not cross" in text and "no trails" in text
+
+
+def test_starter_scenarios_are_valid_and_pick_patches_by_rule():
+    from lullwater.interventions import starter_scenarios
+    land = make_landscape()
+    land.patches.loc[0, "invasive_cover_pct"] = 40.0  # oak patch heavily infested
+    land.patches.loc[1, "habitat_type"] = "floodplain_forest"
+    scenarios = starter_scenarios(land.patches, {"P02"})
+    for s in scenarios:
+        assert validate_scenario(s, {"P01", "P02", "P03"}, {"P02"}, {"way/1"}, horizon=20) == []
+    by_name = {s.name: s for s in scenarios}
+    assert by_name["S1 Floodplain removal, one-off"].actions[0].patch_ids == ("P02",)
+    assert by_name["S3 Heavy-infestation removal, maintained"].actions[0].patch_ids == ("P01",)
+    assert by_name["S5 Streambank stabilization"].actions[0].patch_ids == ("P02",)
