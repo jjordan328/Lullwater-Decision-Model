@@ -75,9 +75,17 @@ mulching) followed about one year later by a foliar 2% glyphosate application.
 Caveat: mechanical removal alone did **not** reduce privet in the herbaceous layer; the herbicide
 follow-up was needed. So this efficacy is for the two-step package, not a single cut.
 
-## INV_INIT_COVER_DEFAULT
+## INV_INIT_COVER_DEFAULT and starting invasive cover
 
-Not sourced. Needs a field survey: no public dataset reports invasive cover for Lullwater.
+Every patch now gets `invasive_cover_pct` from Map 8 (Invasive Plants Plan) of the 2002 Lullwater
+Comprehensive Management Plan (Jack, 2026-11-16), so the default is not used. Method: Map 8 is georeferenced
+like Map 7 (boundary fit median 4.2 m); invasive fills are found by their yellow/tan tint, (R+G)/2 − B,
+averaged over a 7-pixel (~15 m) window with drawn lines ignored; tint ≥ 20 counts as invasive. Legend
+swatch tints: privet 47.6, English ivy 34.5, Japanese honeysuckle 85.1, mimosa 39.2, elaeagnus 47.2, kudzu
+10.3, multiple invasive 12.7; paper −1 to 6. So kudzu and "multiple invasive" zones (pale hatching, e.g.
+around the central and southeast hills) are mostly missed. Check image: `data/processed/map8_invasives_check.png`.
+Results: 0–89% by patch; land area-weighted mean 28.5%; P11 (floodplain forest) 89%. Limitations: extent,
+not density; 2002, 24 years old; hatched classes missed. A field survey would replace it.
 
 ## Erosion cover factors (RUSLE C)
 

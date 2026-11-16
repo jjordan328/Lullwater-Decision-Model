@@ -20,8 +20,11 @@ levels off as the patch fills up (logistic growth).
 Regrowth after removal then follows the spread rule from the reduced cover. Follow-up cycles
 (e.g. every year for 3 years) are scenario settings, not parameters.
 
-**Starting cover:** from field data when available; otherwise `INV_INIT_COVER_DEFAULT`
-(flagged as a placeholder in every run).
+**Starting cover:** percent of each patch's area inside an invasive zone on Map 8 of the 2002
+plan (Jack, 2026-11-16; `src/lullwater/invasives_map.py`). This is a 2002 extent proxy, not a measured
+density, and the palest Map 8 fills (kudzu, "multiple invasive" hatching) are mostly not detected, so it
+probably underestimates today's cover. Field data will replace it; `INV_INIT_COVER_DEFAULT` is only used
+for a land patch with no value.
 
 ## M2 Native canopy cover
 

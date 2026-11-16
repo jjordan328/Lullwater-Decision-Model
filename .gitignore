@@ -20,6 +20,7 @@ data/processed/*
 !data/processed/map7_zones_check.png
 !data/processed/map7_trace_diagnostics.json
 !data/processed/canopy_trend_tcc.json
+!data/processed/map8_invasives_check.png
 
 # GeoPackage temp files
 *.gpkg-journal
