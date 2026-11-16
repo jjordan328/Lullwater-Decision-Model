@@ -50,7 +50,9 @@ within one preserve, rainfall erosivity R is the same everywhere, so it cancels 
 rescaled to 0–1 across all patches in the baseline (no-action) year 0.
 
 - `K` (soil erodibility): from SSURGO data (`kwfact`), no parameter needed.
-- `LS` (slope length and steepness): from the 1 m DEM, no parameter needed.
+- `LS` (slope length and steepness): RUSLE slope steepness S from the 1 m DEM, with a fixed slope
+  length equal to the RUSLE unit plot (72.6 ft), so L = 1 (Jack, 2026-11-15). Stored per patch as `ls_factor`.
+  `K` is stored as `k_factor`. Candler Lake Island (P14) has no K (SSURGO maps it as Water).
 - `Cfactor` (cover): by habitat, `RUSLE_C_*` rows; in the year after invasive removal,
   `RUSLE_C_AFTER_REMOVAL` (bare soil is temporarily exposed).
 - Trails: the part of a patch within `TRAIL_CORRIDOR_WIDTH` of an open trail gets

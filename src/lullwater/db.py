@@ -29,6 +29,8 @@ PATCH_SCHEMA = {
     "canopy_cover_pct": "float64",
     "dist_to_trail_m": "float64",
     "dist_to_stream_m": "float64",
+    "k_factor": "float64",
+    "ls_factor": "float64",
     "data_source": "object",
     "verified_in_field": "bool",
     "notes": "object",
@@ -38,7 +40,7 @@ PATCH_SCHEMA = {
 REQUIRED_NON_NULL = ["patch_id", "habitat_type", "data_source", "verified_in_field"]
 
 PERCENT_COLUMNS = ["invasive_cover_pct", "canopy_cover_pct"]
-NON_NEGATIVE_COLUMNS = ["area_m2", "slope_mean", "dist_to_trail_m", "dist_to_stream_m"]
+NON_NEGATIVE_COLUMNS = ["area_m2", "slope_mean", "dist_to_trail_m", "dist_to_stream_m", "k_factor", "ls_factor"]
 
 
 def load_habitat_types(path: Path = HABITAT_TYPES_PATH) -> set[str]:

@@ -46,8 +46,8 @@ def load_soil_polygons(path=SOILS_PATH) -> gpd.GeoDataFrame:
     """SSURGO map-unit polygons from the Soil Data Access response, in the project CRS."""
     table = json.loads(path.read_text())["Table"]
     header, rows = table[0], table[1:]
-    i_name, i_wkt = header.index("muname"), header.index("wkt")
-    return gpd.GeoDataFrame({"muname": [r[i_name] for r in rows]},
+    i_key, i_name, i_wkt = header.index("mukey"), header.index("muname"), header.index("wkt")
+    return gpd.GeoDataFrame({"mukey": [r[i_key] for r in rows], "muname": [r[i_name] for r in rows]},
                             geometry=[wkt.loads(r[i_wkt]) for r in rows], crs="EPSG:4326").to_crs(PROJECT_CRS)
 
 
@@ -84,3 +84,70 @@ def min_distance_m(patches: gpd.GeoDataFrame, lines: gpd.GeoSeries) -> list[floa
         return [float("nan")] * len(patches)
     union = lines.union_all()
     return [float(geom.distance(union) * US_SURVEY_FOOT_M) for geom in patches.geometry]
+
+
+# RUSLE slope and soil factors (Renard et al. 1997, USDA Agriculture Handbook 703; NRCS RUSLE ch. 3)
+
+UNIT_PLOT_LENGTH_FT = 72.6  # RUSLE unit plot length; L = 1 at this length
+
+# Fixed slope length for every patch (Jack chose "slope + fixed length", 2026-11-15). The unit plot
+# length makes L = 1, so LS = S. (Claude's choice of length; see docs/decisions.md.)
+SLOPE_LENGTH_FT = UNIT_PLOT_LENGTH_FT
+
+
+def rusle_s_factor(slope_pct):
+    """RUSLE slope-steepness factor S: 10.8 sin(angle) + 0.03 below 9% slope, 16.8 sin(angle) - 0.50 at or above."""
+    sin_angle = np.sin(np.arctan(np.asarray(slope_pct, float) / 100))
+    return np.where(np.asarray(slope_pct) < 9, 10.8 * sin_angle + 0.03, 16.8 * sin_angle - 0.50)
+
+
+def rusle_l_factor(slope_pct, length_ft: float, rill_ratio: float = 0.5):
+    """RUSLE slope-length factor L = (length / 72.6 ft)^m; rill_ratio 0.5 = low rill:interrill (soil with cover)."""
+    sin_angle = np.sin(np.arctan(np.asarray(slope_pct, float) / 100))
+    beta = rill_ratio * (sin_angle / 0.0896) / (3.0 * sin_angle ** 0.8 + 0.56)
+    m = beta / (1 + beta)
+    return (length_ft / UNIT_PLOT_LENGTH_FT) ** m
+
+
+def mean_ls_factor(patches: gpd.GeoDataFrame, dem_path=DEM_PATH, length_ft: float = SLOPE_LENGTH_FT) -> list[float]:
+    """Mean RUSLE LS (slope steepness x fixed slope length) of the DEM pixels inside each patch."""
+    with rasterio.open(dem_path) as dem:
+        pixel_m = dem.res[0] * CRS.from_user_input(dem.crs).axis_info[0].unit_conversion_factor
+        slope = slope_percent(dem.read(1).astype(float), pixel_m)
+        ls = rusle_s_factor(slope) * rusle_l_factor(slope, length_ft)
+        means = []
+        for geom in patches.to_crs(dem.crs).geometry:
+            inside = geometry_mask([geom], out_shape=ls.shape, transform=dem.transform, invert=True)
+            means.append(float(ls[inside].mean()) if inside.any() else float("nan"))
+    return means
+
+
+SOIL_COMPONENTS_PATH = RAW_DIR / "soils" / "soils_components.json"
+
+
+def mapunit_k_factors(path=SOIL_COMPONENTS_PATH) -> dict[str, float]:
+    """Surface-layer K factor (kwfact) per SSURGO map unit, weighted by each component's percent of the unit.
+
+    Components without a K value (Urban land, Water) are left out; map units with none get no K.
+    """
+    table = json.loads(path.read_text())["Table"]
+    header, rows = table[0], table[1:]
+    i_key, i_pct, i_k = header.index("mukey"), header.index("comppct_r"), header.index("kwfact")
+    sums: dict[str, list[float]] = {}
+    for row in rows:
+        if row[i_k] in (None, "") or row[i_pct] in (None, ""):
+            continue
+        weighted = sums.setdefault(row[i_key], [0.0, 0.0])
+        weighted[0] += float(row[i_k]) * float(row[i_pct])
+        weighted[1] += float(row[i_pct])
+    return {key: total / weight for key, (total, weight) in sums.items() if weight > 0}
+
+
+def area_weighted_k(patches: gpd.GeoDataFrame, soils: gpd.GeoDataFrame, k_by_mukey: dict[str, float]) -> list[float]:
+    """Area-weighted K factor of the soil map units in each patch (ignoring areas with no K, e.g. water)."""
+    soils = soils.assign(k=soils["mukey"].map(k_by_mukey)).dropna(subset=["k"])
+    result = []
+    for geom in patches.geometry:
+        area = soils.intersection(geom).area
+        result.append(float((area * soils["k"]).sum() / area.sum()) if area.sum() > 0 else float("nan"))
+    return result

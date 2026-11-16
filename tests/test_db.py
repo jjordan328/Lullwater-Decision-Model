@@ -34,6 +34,8 @@ def make_test_patches() -> gpd.GeoDataFrame:
             "canopy_cover_pct": [50.0, 80.0],
             "dist_to_trail_m": [5.0, 15.0],
             "dist_to_stream_m": [20.0, 0.0],
+            "k_factor": [0.28, None],
+            "ls_factor": [1.2, 0.8],
             "data_source": ["unit_test", "unit_test"],
             "verified_in_field": [False, True],
             "notes": [None, None],

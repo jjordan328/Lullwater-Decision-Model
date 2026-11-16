@@ -2,7 +2,8 @@
 
 Each patch is one connected zone of a single Map 7 habitat class (plus lakes/ponds from OSM).
 Attributes come from the downloaded data: slope from the 3DEP DEM, dominant soil from SSURGO,
-distances to OSM trails and NHD streams, and canopy cover from the 2019 lidar (if
+distances to OSM trails and NHD streams, RUSLE soil erodibility (K, SSURGO) and slope
+(LS, DEM, fixed unit-plot length), and canopy cover from the 2019 lidar (if
 scripts/build_canopy_height.py has been run). Invasive cover is left blank: no source yet.
 
 Also writes check files to data/processed/: map7_zones_check.png (original map beside the
@@ -21,8 +22,9 @@ import rasterio
 from lullwater.canopy import canopy_cover_pct
 from lullwater.db import GPKG_PATH, PROJECT_CRS, PROJECT_ROOT, empty_patches, geometry_area_m2, save_patches, validate_patches
 from lullwater.download import load_boundary
-from lullwater.patch_attributes import (dominant_category, load_soil_polygons, load_streams, load_trails,
-                                        mean_slope_percent, min_distance_m)
+from lullwater.patch_attributes import (area_weighted_k, dominant_category, load_soil_polygons, load_streams,
+                                        load_trails, mapunit_k_factors, mean_ls_factor, mean_slope_percent,
+                                        min_distance_m)
 from lullwater.zones import MAP7_LEGEND, MAP7_PATH, OPEN_WATER, build_zones
 
 PROCESSED = PROJECT_ROOT / "data" / "processed"
@@ -77,17 +79,20 @@ def main():
     centroids = zones.geometry.centroid
     zones = zones.iloc[np.lexsort((centroids.x.round(-2), -centroids.y.round(-2)))].reset_index(drop=True)
 
+    soils = load_soil_polygons()
     patches = empty_patches()
     patches = gpd.GeoDataFrame({
         "patch_id": [f"P{i + 1:02d}" for i in range(len(zones))],
         "habitat_type": zones["habitat_type"],
         "area_m2": geometry_area_m2(zones),
         "slope_mean": mean_slope_percent(zones),
-        "soil_type": dominant_category(zones, load_soil_polygons(), "muname"),
+        "soil_type": dominant_category(zones, soils, "muname"),
         "invasive_cover_pct": np.nan,
         "canopy_cover_pct": canopy_from_lidar(zones),
         "dist_to_trail_m": min_distance_m(zones, load_trails(preserve)),
         "dist_to_stream_m": min_distance_m(zones, load_streams()),
+        "k_factor": area_weighted_k(zones, soils, mapunit_k_factors()),
+        "ls_factor": mean_ls_factor(zones),
         "data_source": DATA_SOURCE,
         "verified_in_field": False,
         "notes": [f"{s:.0%} of area unshaded on Map 7; class filled from neighbouring zones." if s >= 0.01 else None
