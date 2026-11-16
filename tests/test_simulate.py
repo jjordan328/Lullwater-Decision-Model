@@ -1,0 +1,185 @@
+"""Sanity tests for the simulation loop and Monte Carlo, on a made-up three-patch preserve.
+
+All numbers are arbitrary test inputs, not model parameters.
+"""
+
+import geopandas as gpd
+import numpy as np
+import pandas as pd
+import pytest
+from shapely.geometry import LineString, box
+
+from lullwater.db import PROJECT_CRS, SQ_FT_TO_M2, US_SURVEY_FOOT_M
+from lullwater.interventions import BASELINE, Action, Scenario, validate_scenario
+from lullwater.simulate import (M2_PER_ACRE, Landscape, MissingParameters, check_parameters, discount_factor,
+                                monte_carlo, run_scenario, sample_parameters, summarize, summarize_costs)
+
+TEST_PARAMS = {
+    "INV_GROWTH_RATE": 0.3, "INV_MAX_COVER": 60.0, "INV_INIT_COVER_DEFAULT": 20.0,
+    "CANOPY_BASE_CHANGE": 0.0, "CANOPY_LOSS_PER_10PCT_INVASIVE": 0.0,
+    "TRAIL_CORRIDOR_WIDTH": 2.0, "TRAIL_EROSION_MULT": 5.0, "CONNECT_CANOPY_THRESHOLD": 70.0,
+    "DISCOUNT_RATE_3": 0.03, "DISCOUNT_RATE_7": 0.07,
+    "RUSLE_C_OAK_HARDWOOD": 0.001, "RUSLE_C_TURF": 0.003,
+    "REMOVAL_EFFICACY": 0.9, "RUSLE_C_AFTER_REMOVAL": 0.01,
+    "COST_REMOVAL_INITIAL": 1000.0, "COST_REMOVAL_FOLLOWUP": 400.0, "LABOR_REMOVAL_INITIAL": 10.0,
+    "VOLUNTEER_HOUR_VALUE": 30.0,
+    "PLANT_DENSITY": 400.0, "PLANT_SURVIVAL_Y1": 1.0, "PLANT_SURVIVAL_ANNUAL": 1.0, "PLANT_YEARS_TO_CANOPY": 3.0,
+    "CANOPY_GROWTH_PLANTED": 2.0, "COST_PLANTING_PER_PLANT": 5.0, "COST_PLANTING_MAINT": 100.0,
+    "BANK_EROSION_REDUCTION": 0.8, "COST_BANK_STABILIZATION": 50.0, "COST_TRAIL_CLOSURE": 10.0,
+}
+
+
+def make_landscape() -> Landscape:
+    """Three 100 x 100 ft patches in a row: oak forest (trail runs through it), turf by the creek, and a pond."""
+    geoms = [box(0, 0, 100, 100), box(100, 0, 200, 100), box(200, 0, 300, 100)]
+    patches = gpd.GeoDataFrame({
+        "patch_id": ["P01", "P02", "P03"],
+        "habitat_type": ["oak_hardwood", "turf", "open_water"],
+        "area_m2": [g.area * SQ_FT_TO_M2 for g in geoms],
+        "invasive_cover_pct": [np.nan, 10.0, np.nan],
+        "canopy_cover_pct": [90.0, 50.0, 5.0],
+        "k_factor": [0.2, 0.3, 0.2],
+        "ls_factor": [2.0, 1.0, 0.3],
+    }, geometry=geoms, crs=PROJECT_CRS)
+    trail = LineString([(0, 50), (100, 50)])
+    trails = gpd.GeoDataFrame({"trail_id": ["way/1"], "length_m": [100 * US_SURVEY_FOOT_M]},
+                              geometry=[trail], crs=PROJECT_CRS)
+    return Landscape(patches, trails, creek_length_m=np.array([0.0, 30.0, 0.0]))
+
+
+def acres(landscape, i):
+    return landscape.patches["area_m2"].iloc[i] / M2_PER_ACRE
+
+
+def test_baseline_with_no_change_rates_holds_canopy_steady():
+    out = run_scenario(make_landscape(), BASELINE, TEST_PARAMS, horizon=5)
+    assert np.allclose(out["metrics"]["canopy_pct"], out["metrics"]["canopy_pct"][0])
+    assert out["costs"]["cost_undiscounted"] == 0
+
+
+def test_patches_without_field_data_start_at_default_invasive_cover():
+    out = run_scenario(make_landscape(), BASELINE, TEST_PARAMS, horizon=1)
+    assert out["per_patch"]["invasive_pct"][0, 0] == 20.0
+    assert out["per_patch"]["invasive_pct"][0, 1] == 10.0
+
+
+def test_water_patch_has_no_invasives_or_erosion():
+    out = run_scenario(make_landscape(), BASELINE, TEST_PARAMS, horizon=3)
+    assert np.isnan(out["per_patch"]["invasive_pct"][:, 2]).all()
+    assert np.isnan(out["per_patch"]["erosion_index"][:, 2]).all()
+    assert out["per_patch"]["canopy_pct"][3, 2] == 5.0
+
+
+def test_worst_baseline_patch_has_erosion_index_one():
+    out = run_scenario(make_landscape(), BASELINE, TEST_PARAMS, horizon=1)
+    assert np.nanmax(out["per_patch"]["erosion_index"][0]) == pytest.approx(1.0)
+
+
+def test_removal_lowers_invasives_and_charges_initial_then_followup_cost():
+    land = make_landscape()
+    scenario = Scenario("remove", [Action("I1", years=(1, 2), patch_ids=("P01",))])
+    base = run_scenario(land, BASELINE, TEST_PARAMS, horizon=3)
+    out = run_scenario(land, scenario, TEST_PARAMS, horizon=3)
+    assert out["per_patch"]["invasive_pct"][1, 0] < base["per_patch"]["invasive_pct"][1, 0]
+    a = acres(land, 0)
+    assert out["cost_by_year"][1] == pytest.approx(1000 * a)
+    assert out["cost_by_year"][2] == pytest.approx(400 * a)
+    assert out["costs"]["volunteer_hours"] == pytest.approx(10 * a)
+
+
+def test_removal_year_has_higher_erosion_from_exposed_soil():
+    land = make_landscape()
+    out = run_scenario(land, Scenario("remove", [Action("I1", years=(2,), patch_ids=("P01",))]), TEST_PARAMS, 3)
+    erosion = out["per_patch"]["erosion_index"][:, 0]
+    assert erosion[2] > erosion[1] and erosion[3] == pytest.approx(erosion[1])
+
+
+def test_costs_are_discounted_from_year_one():
+    assert discount_factor(1, 0.07) == 1.0
+    land = make_landscape()
+    out = run_scenario(land, Scenario("remove", [Action("I1", years=(2,), patch_ids=("P01",))]), TEST_PARAMS, 3)
+    assert out["costs"]["cost_pv_7pct"] == pytest.approx(1000 * acres(land, 0) / 1.07)
+
+
+def test_bank_stabilization_scales_patch_erosion_and_costs_per_metre_of_creek():
+    land = make_landscape()
+    base = run_scenario(land, BASELINE, TEST_PARAMS, horizon=2)
+    out = run_scenario(land, Scenario("bank", [Action("I3", years=(1,), patch_ids=("P02",))]), TEST_PARAMS, 2)
+    assert out["per_patch"]["erosion_index"][1, 1] == pytest.approx(0.2 * base["per_patch"]["erosion_index"][1, 1])
+    assert out["costs"]["cost_undiscounted"] == pytest.approx(50 * 30)
+
+
+def test_trail_closure_removes_access_and_trail_erosion():
+    land = make_landscape()
+    base = run_scenario(land, BASELINE, TEST_PARAMS, horizon=2)
+    out = run_scenario(land, Scenario("close", [Action("I4", years=(1,), trail_ids=("way/1",))]), TEST_PARAMS, 2)
+    assert out["metrics"]["open_trail_m"][1] == 0
+    assert out["per_patch"]["erosion_index"][1, 0] < base["per_patch"]["erosion_index"][1, 0]
+    assert out["costs"]["cost_undiscounted"] == pytest.approx(10 * 100 * US_SURVEY_FOOT_M)
+
+
+def test_planting_adds_canopy_only_after_establishment():
+    land = make_landscape()
+    out = run_scenario(land, Scenario("plant", [Action("I2", years=(1,), patch_ids=("P02",))]), TEST_PARAMS, 6)
+    canopy = out["per_patch"]["canopy_pct"][:, 1]
+    assert canopy[3] == 50.0  # years 1-3 since planting: establishing (gain starts when years since >= 3)
+    assert canopy[4] > canopy[3]
+    a = acres(land, 1)
+    assert out["cost_by_year"][1] == pytest.approx(400 * a * 5 + 100 * a)  # plants + first year's maintenance
+
+
+def test_connectivity_counts_creek_patches_above_threshold():
+    out = run_scenario(make_landscape(), BASELINE, TEST_PARAMS, horizon=1)
+    assert out["metrics"]["connectivity"][0] == 0.0  # the only creek patch has 50% canopy, below 70%
+
+
+def make_table(values: dict, blank=(), placeholders=()) -> pd.DataFrame:
+    rows = []
+    for pid, v in values.items():
+        lo, mid, hi = (np.nan,) * 3 if pid in blank else (v * 0.5, v, v * 1.5) if pid.startswith("INV_G") else (v,) * 3
+        rows.append({"param_id": pid, "low": lo, "mid": mid, "high": hi,
+                     "source_type": "placeholder" if pid in placeholders else "literature"})
+    return pd.DataFrame(rows)
+
+
+def test_sampling_stays_in_range_and_keeps_fixed_values():
+    table = make_table(TEST_PARAMS)
+    draws = [sample_parameters(table, np.random.default_rng(i)) for i in range(50)]
+    growth = [d["INV_GROWTH_RATE"] for d in draws]
+    assert min(growth) >= 0.15 and max(growth) <= 0.45 and len(set(growth)) > 1
+    assert all(d["DISCOUNT_RATE_7"] == 0.07 for d in draws)
+
+
+def test_run_stops_when_a_needed_parameter_is_blank():
+    table = make_table(TEST_PARAMS, blank={"CANOPY_BASE_CHANGE"})
+    with pytest.raises(MissingParameters, match="CANOPY_BASE_CHANGE"):
+        check_parameters(table, ["CANOPY_BASE_CHANGE", "INV_GROWTH_RATE"])
+
+
+def test_monte_carlo_warns_about_placeholders_and_summarizes():
+    land = make_landscape()
+    table = make_table(TEST_PARAMS, placeholders={"TRAIL_EROSION_MULT"})
+    scenarios = [BASELINE, Scenario("remove", [Action("I1", years=(1,), patch_ids=("P01", "P02"))])]
+    with pytest.warns(UserWarning, match="TRAIL_EROSION_MULT"):
+        results = monte_carlo(land, scenarios, table, n_runs=20, horizon=4)
+    runs = results[BASELINE.name]["metrics"]["invasive_pct"]
+    assert runs.shape == (20, 5) and runs[:, 4].std() > 0  # growth rate varies between runs
+    summary = summarize(results)
+    assert (summary["p5"] <= summary["median"]).all() and (summary["median"] <= summary["p95"]).all()
+    costs = summarize_costs(results)
+    assert costs.query("scenario == 'remove' and cost == 'cost_undiscounted'")["median"].iloc[0] > 0
+
+
+def test_scenarios_compare_on_the_same_draws():
+    land = make_landscape()
+    table = make_table(TEST_PARAMS)
+    results = monte_carlo(land, [BASELINE, Scenario("copy")], table, n_runs=10, horizon=3)
+    assert np.array_equal(results[BASELINE.name]["metrics"]["invasive_pct"],
+                          results["copy"]["metrics"]["invasive_pct"])
+
+
+def test_invalid_scenarios_are_reported():
+    bad = Scenario("bad", [Action("I3", years=(0, 25), patch_ids=("P01", "P99")), Action("I4", years=(1,))])
+    problems = validate_scenario(bad, {"P01", "P02"}, {"P02"}, {"way/1"}, horizon=20)
+    text = " ".join(problems)
+    assert "outside 1-20" in text and "P99" in text and "does not cross" in text and "no trails" in text

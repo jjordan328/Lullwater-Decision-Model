@@ -8,7 +8,7 @@ import pytest
 from shapely.geometry import LineString, box
 
 from lullwater.db import PROJECT_CRS, US_SURVEY_FOOT_M
-from lullwater.patch_attributes import (area_weighted_k, dominant_category, mapunit_k_factors, min_distance_m,
+from lullwater.patch_attributes import (area_weighted_k, dominant_category, fill_missing_k, line_length_in_patches_m, mapunit_k_factors, min_distance_m,
                                         rusle_l_factor, rusle_s_factor, slope_percent)
 
 
@@ -79,3 +79,20 @@ def test_area_weighted_k():
                              geometry=[box(0, 0, 5, 10), box(5, 0, 10, 10), box(0, 0, 10, 10)], crs=PROJECT_CRS)
     # W (water) has no K and is ignored; A and B split the patch evenly.
     assert area_weighted_k(patch, soils, {"A": 0.2, "B": 0.4}) == [pytest.approx(0.3)]
+
+
+def test_island_with_no_k_borrows_nearest_soil_k():
+    soils = gpd.GeoDataFrame({"mukey": ["water", "shore", "far"]},
+                             geometry=[box(0, 0, 100, 100), box(100, 0, 120, 100), box(500, 0, 600, 100)], crs=PROJECT_CRS)
+    patches = gpd.GeoDataFrame({"habitat_type": ["oak_hardwood", "open_water"]},
+                               geometry=[box(40, 40, 60, 60), box(0, 0, 30, 30)], crs=PROJECT_CRS)
+    k, filled = fill_missing_k(patches, [np.nan, np.nan], soils, {"shore": 0.3, "far": 0.1})
+    assert k[0] == 0.3 and filled == [True, False] and np.isnan(k[1])
+
+
+def test_line_length_inside_each_patch():
+    patches = gpd.GeoDataFrame(geometry=[box(0, 0, 100, 100), box(100, 0, 200, 100), box(300, 0, 400, 100)],
+                               crs=PROJECT_CRS)
+    line = gpd.GeoSeries([LineString([(50, 50), (150, 50)])], crs=PROJECT_CRS)
+    lengths = line_length_in_patches_m(patches, line)
+    assert lengths == pytest.approx([50 * US_SURVEY_FOOT_M, 50 * US_SURVEY_FOOT_M, 0.0])

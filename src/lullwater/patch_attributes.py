@@ -64,18 +64,49 @@ def dominant_category(patches: gpd.GeoDataFrame, polygons: gpd.GeoDataFrame, col
     return result
 
 
+def load_trail_ways(preserve) -> gpd.GeoDataFrame:
+    """OSM trail ways clipped to the preserve, with trail_id ('way/<OSM id>'), highway type, and length_m."""
+    elements = json.loads(OSM_PATH.read_text())["elements"]
+    ways = [e for e in elements if e["type"] == "way" and e["tags"].get("highway") in TRAIL_HIGHWAY_TYPES]
+    trails = gpd.GeoDataFrame(
+        {"trail_id": [f"way/{e['id']}" for e in ways],
+         "highway": [e["tags"]["highway"] for e in ways],
+         "name": [e["tags"].get("name") for e in ways]},
+        geometry=[LineString([(p["lon"], p["lat"]) for p in e["geometry"]]) for e in ways], crs="EPSG:4326",
+    ).to_crs(PROJECT_CRS)
+    trails["geometry"] = trails.geometry.intersection(preserve)
+    trails = trails[~trails.geometry.is_empty].reset_index(drop=True)
+    trails["length_m"] = trails.geometry.length * US_SURVEY_FOOT_M
+    return trails
+
+
 def load_trails(preserve) -> gpd.GeoSeries:
     """OSM paths, footways, tracks, and steps, clipped to the preserve."""
-    elements = json.loads(OSM_PATH.read_text())["elements"]
-    lines = [LineString([(p["lon"], p["lat"]) for p in e["geometry"]]) for e in elements
-             if e["type"] == "way" and e["tags"].get("highway") in TRAIL_HIGHWAY_TYPES]
-    trails = gpd.GeoSeries(lines, crs="EPSG:4326").to_crs(PROJECT_CRS)
-    return trails.intersection(preserve)[lambda s: ~s.is_empty]
+    return load_trail_ways(preserve).geometry
 
 
 def load_streams() -> gpd.GeoSeries:
     """NHD flowlines (streams, and paths through lakes) near the preserve."""
     return gpd.read_file(NHD_FLOWLINES_PATH).to_crs(PROJECT_CRS).geometry
+
+
+# NHD codes most of this creek as "artificial path" (the centreline of a mapped stream area), so all named
+# reaches are kept; the stretch through Candler Lake is dropped later by leaving out open-water patches.
+CREEK_NAME = "South Fork Peachtree Creek"
+
+
+def load_creek() -> gpd.GeoSeries:
+    """South Fork Peachtree Creek flowlines from NHD."""
+    lines = gpd.read_file(NHD_FLOWLINES_PATH).to_crs(PROJECT_CRS)
+    return lines[lines["gnis_name"] == CREEK_NAME].geometry
+
+
+def line_length_in_patches_m(patches: gpd.GeoDataFrame, lines: gpd.GeoSeries) -> list[float]:
+    """Length (m) of the given lines inside each patch."""
+    if lines.empty:
+        return [0.0] * len(patches)
+    union = lines.union_all()
+    return [float(geom.intersection(union).length * US_SURVEY_FOOT_M) for geom in patches.geometry]
 
 
 def min_distance_m(patches: gpd.GeoDataFrame, lines: gpd.GeoSeries) -> list[float]:
@@ -151,3 +182,21 @@ def area_weighted_k(patches: gpd.GeoDataFrame, soils: gpd.GeoDataFrame, k_by_muk
         area = soils.intersection(geom).area
         result.append(float((area * soils["k"]).sum() / area.sum()) if area.sum() > 0 else float("nan"))
     return result
+
+
+def fill_missing_k(patches: gpd.GeoDataFrame, k_values: list[float], soils: gpd.GeoDataFrame,
+                   k_by_mukey: dict[str, float], skip_habitats=("open_water",)) -> tuple[list[float], list[bool]]:
+    """Give land patches with no K (e.g. an island mapped as Water) the K of the nearest soil unit that has one.
+
+    Jack chose to borrow the shoreline K for Candler Lake Island (2026-11-16). Returns (K values, filled flags).
+    """
+    with_k = soils.assign(k=soils["mukey"].map(k_by_mukey)).dropna(subset=["k"])
+    filled_k, filled = [], []
+    for geom, habitat, k in zip(patches.geometry, patches["habitat_type"], k_values):
+        if np.isnan(k) and habitat not in skip_habitats and not with_k.empty:
+            filled_k.append(float(with_k["k"].iloc[int(np.argmin(with_k.distance(geom).to_numpy()))]))
+            filled.append(True)
+        else:
+            filled_k.append(k)
+            filled.append(False)
+    return filled_k, filled

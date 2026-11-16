@@ -22,7 +22,8 @@ import rasterio
 from lullwater.canopy import canopy_cover_pct
 from lullwater.db import GPKG_PATH, PROJECT_CRS, PROJECT_ROOT, empty_patches, geometry_area_m2, save_patches, validate_patches
 from lullwater.download import load_boundary
-from lullwater.patch_attributes import (area_weighted_k, dominant_category, load_soil_polygons, load_streams,
+from lullwater.patch_attributes import (area_weighted_k, dominant_category, fill_missing_k, load_soil_polygons,
+                                        load_streams,
                                         load_trails, mapunit_k_factors, mean_ls_factor, mean_slope_percent,
                                         min_distance_m)
 from lullwater.zones import MAP7_LEGEND, MAP7_PATH, OPEN_WATER, build_zones
@@ -80,6 +81,16 @@ def main():
     zones = zones.iloc[np.lexsort((centroids.x.round(-2), -centroids.y.round(-2)))].reset_index(drop=True)
 
     soils = load_soil_polygons()
+    k_by_mukey = mapunit_k_factors()
+    k_values, k_filled = fill_missing_k(zones, area_weighted_k(zones, soils, k_by_mukey), soils, k_by_mukey)
+    notes = []
+    for share, filled in zip(zones["unmapped_share"], k_filled):
+        parts = []
+        if share >= 0.01:
+            parts.append(f"{share:.0%} of area unshaded on Map 7; class filled from neighbouring zones.")
+        if filled:
+            parts.append("No SSURGO K (mapped as Water); K borrowed from the nearest soil unit with a K value.")
+        notes.append(" ".join(parts) or None)
     patches = empty_patches()
     patches = gpd.GeoDataFrame({
         "patch_id": [f"P{i + 1:02d}" for i in range(len(zones))],
@@ -91,12 +102,11 @@ def main():
         "canopy_cover_pct": canopy_from_lidar(zones),
         "dist_to_trail_m": min_distance_m(zones, load_trails(preserve)),
         "dist_to_stream_m": min_distance_m(zones, load_streams()),
-        "k_factor": area_weighted_k(zones, soils, mapunit_k_factors()),
+        "k_factor": k_values,
         "ls_factor": mean_ls_factor(zones),
         "data_source": DATA_SOURCE,
         "verified_in_field": False,
-        "notes": [f"{s:.0%} of area unshaded on Map 7; class filled from neighbouring zones." if s >= 0.01 else None
-                  for s in zones["unmapped_share"]],
+        "notes": notes,
     }, geometry=zones.geometry.values, crs=PROJECT_CRS)[list(patches.columns)]
 
     problems = validate_patches(patches)

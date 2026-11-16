@@ -78,8 +78,26 @@ new length. No parameters beyond the trail layout chosen in each scenario.
 Costs are summed per scenario over the time horizon, using the `COST_*` and `LABOR_*` rows,
 discounted at 3% and at 7% (`DISCOUNT_RATE_3`, `DISCOUNT_RATE_7`; OMB Circular A-4, 2003), reported side by side. All costs in 2026 US dollars.
 
+## Simulation (src/lullwater/simulate.py)
+
+- Horizon: 20 years (Jack, 2026-11-16). Year 0 is the starting state; actions can happen in years 1–20.
+- Order within each year: apply that year's actions (removal, planting, bank work, trail closure);
+  canopy change (using invasive cover after any removal); invasive spread; record metrics.
+- Open-water patches are left out of the invasive, canopy and erosion rules (no invasives in water, no
+  RUSLE cover factor); the creek through Candler Lake is left out of the creek corridor.
+- Preserve-wide metrics are area-weighted means over land patches (erosion: land patches with K and LS).
+- Costs: removal = `COST_REMOVAL_INITIAL` per acre the first time a patch is treated, `COST_REMOVAL_FOLLOWUP`
+  after; planting = `PLANT_DENSITY` × acres × `COST_PLANTING_PER_PLANT`, plus `COST_PLANTING_MAINT` per acre
+  each year until `PLANT_YEARS_TO_CANOPY`; bank work = `COST_BANK_STABILIZATION` × creek length in the patch;
+  trail closure = `COST_TRAIL_CLOSURE` × trail length. Year 1 is undiscounted. Volunteer labour
+  (`LABOR_REMOVAL_INITIAL` × `VOLUNTEER_HOUR_VALUE`) is reported separately, not added to cost.
+- Trail rerouting (part of I4) is not simulated yet: it needs the new trail's route.
+- Scenarios: built in the dashboard (Jack, 2026-11-16); until then, Python objects in
+  `src/lullwater/interventions.py`.
+
 ## Uncertainty
 
-Each run samples every parameter from a triangular distribution (low, mid, high), as set in
-PROJECT_SPEC.md. Runs that use placeholder parameters print a warning listing them; runs that need
+Each run samples every parameter once from a triangular distribution (low, mid, high), as set in
+PROJECT_SPEC.md, and uses that draw for every patch, year and scenario (Jack, 2026-11-16), so scenarios
+are compared under the same conditions. 1,000 runs per scenario by default. Runs that use placeholder parameters print a warning listing them; runs that need
 a parameter with no values stop.
