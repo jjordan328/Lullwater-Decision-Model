@@ -2,8 +2,9 @@
 
 import pytest
 
-from lullwater.transitions import (canopy_background_change, clamp_percent, invasive_removal, invasive_spread,
-                                   planted_canopy_gain, planted_surviving_share)
+from lullwater.transitions import (canopy_background_change, clamp_percent, corridor_connectivity, erosion_index,
+                                   erosion_raw, invasive_removal, invasive_spread, open_trail_length,
+                                   planted_canopy_gain, planted_surviving_share, trail_multiplier)
 
 
 # M1 Invasive cover
@@ -74,8 +75,6 @@ def test_canopy_gain_scales_with_survival_after_establishment():
 
 
 # M3 Erosion
-
-from lullwater.transitions import corridor_connectivity, erosion_index, erosion_raw, open_trail_length, trail_multiplier
 
 
 def test_no_trail_means_no_extra_erosion():
