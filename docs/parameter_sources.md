@@ -211,10 +211,35 @@ survival without protection, but its PDF could not be retrieved, so it is not us
 - **DISCOUNT_RATE_3, DISCOUNT_RATE_7:** Jack chose both (2026-11-16). OMB Circular A-4 (2003),
   reinstated in 2025 after the 2023 revision (2%) was rescinded. Each run uses one fixed rate;
   results are reported at both.
-- **Practice costs (removal, planting, streambank, trails):** intended source is the NRCS Georgia
-  EQIP payment schedule (practices 314, 315, 490, 612, 580, 575). Georgia's schedule could not be
-  found online; South Carolina's FY26 schedule was found but nrcs.usda.gov was not responding on
-  2026-11-15. Still to do. Emory grounds contractor quotes would be better local sources.
+- **Practice costs** (filled 2026-11-16; values by Claude from the sources below, pending Jack's review).
+  All in 2026 US dollars.
+  - **NRCS South Carolina EQIP Payment Schedule FY26** (Georgia's FY26 schedule could not be found online;
+    SC is the neighbouring Piedmont state). EQIP pays 75% of the estimated practice cost (7 CFR
+    1466.23(b)(1)(i)); SC's historically-underserved rates are exactly 1.2× the standard ones (90%), which
+    confirms it. So cost = schedule rate ÷ 0.75.
+  - **Klepac, Rummer, Hanula & Horn (2007)**, *Mechanical Removal of Chinese Privet*, USDA Forest Service
+    Research Paper SRS-43: a time-and-cost study on the Oconee River privet plots in Athens, GA (the same
+    plots as Hanula 2009 and Ulyshen 2022). Mulcher 0.19 acres per productive machine hour (6.43 h/acre;
+    site means 5.72 and 6.97), plus a 2–3 person cut-stump herbicide crew. Cost $737/acre at 0.3 acres per
+    hour ($317 mechanical + $420 chemical and labour); $949 at the observed 0.18 acres per hour. Prices are
+    from 2005, converted with CPI-U (BLS series CUUR0000SA0): 2026 Jan–Oct mean 332.77 ÷ 2005 annual 195.3 = 1.704.
+
+  | Parameter | low / mid / high | From |
+  |---|---|---|
+  | COST_REMOVAL_INITIAL ($/acre) | 262.92 / 1,255.77 / 1,616.99 | EQIP 314 mech + chem, small shrubs, medium infestation; SRS-43 $737; SRS-43 $949 |
+  | COST_REMOVAL_FOLLOWUP ($/acre) | 91.16 / 235.59 / 715.63 | EQIP 314 ground chemical; EQIP 315 spot/hand chemical; SRS-43 herbicide crew $420 |
+  | LABOR_REMOVAL_INITIAL (person-h/acre) | 17.2 / 19.3 / 27.9 | SRS-43 machine h/acre × (operator + 2- or 3-person crew) |
+  | COST_PLANTING_PER_PLANT ($/plant) | 1.19 / 7.92 / 7.92 | EQIP 612 small seedlings without / with protection |
+  | COST_PLANTING_MAINT ($/acre/yr) | 49.89 / 72.96 / 235.59 | EQIP 315 hand mechanical / mechanical / spot chemical |
+  | COST_BANK_STABILIZATION ($/m) | 340.59 / 1,107.64 / 1,107.64 | EQIP 580 bioengineered / structural (the bank-erosion effect comes from rock toe, a structural practice) |
+
+  Notes: the SRS-43 mid and high values describe dense floodplain privet removed by machine; ivy or light
+  infestations in upland patches would cost nearer the low value. Labour hours are for mechanized
+  contractor work, not volunteer hand removal. Larger nursery stock is not in the EQIP schedule.
+  - **COST_TRAIL_CLOSURE, COST_TRAIL_REROUTE:** still open. The sources found were for 10-ft paved or
+    crushed-stone paths (INDOT 2019 cost memo), an undated USFS Trails Unlimited page ($2,500–12,000 per mile
+    for new construction), and one news report of a USFS decommissioning project (~$2/ft); none fits
+    Lullwater's footpaths well enough. Emory Grounds or a local trail contractor would be the best source.
 
 ## CONNECT_CANOPY_THRESHOLD
 
