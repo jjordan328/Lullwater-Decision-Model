@@ -167,3 +167,17 @@ survival without protection, but its PDF could not be retrieved, so it is not us
   mortality, not net canopy change.
 - CANOPY_LOSS_PER_10PCT_INVASIVE, PLANT_YEARS_TO_CANOPY, CANOPY_GROWTH_PLANTED: no direct source
   found; candidates are Environmental Sciences faculty (expert estimate) or the lidar comparison.
+
+## Costs
+
+- **VOLUNTEER_HOUR_VALUE = $35.22** (low = mid = high). Independent Sector and the Do Good Institute
+  (University of Maryland), Value of Volunteer Time, released 21 April 2026:
+  https://dogood.umd.edu/node/14965 . Georgia's 2025 value (national $36.14), from BLS private
+  non-managerial wages plus 15.3% for fringe benefits. A valuation convention, so no range.
+- **DISCOUNT_RATE:** left for Jack. OMB's 2023 Circular A-4 used 2%; it was rescinded in early 2025
+  and the 2003 Circular A-4 (3% and 7%) reinstated. 0% (undiscounted) is also defensible for a
+  10–20-year campus plan. Running several rates as sensitivity cases is an option.
+- **Practice costs (removal, planting, streambank, trails):** intended source is the NRCS Georgia
+  EQIP payment schedule (practices 314, 315, 490, 612, 580, 575). Georgia's schedule could not be
+  found online; South Carolina's FY26 schedule was found but nrcs.usda.gov was not responding on
+  2026-11-15. Still to do. Emory grounds contractor quotes would be better local sources.
