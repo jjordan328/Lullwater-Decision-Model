@@ -1,0 +1,73 @@
+"""Sanity tests for each transition rule. Numbers here are arbitrary test inputs, not parameters."""
+
+import pytest
+
+from lullwater.transitions import (canopy_background_change, clamp_percent, invasive_removal, invasive_spread,
+                                   planted_canopy_gain, planted_surviving_share)
+
+
+# M1 Invasive cover
+
+def test_no_invasives_stay_at_zero():
+    assert invasive_spread(0.0, growth_rate=0.3, max_cover=60) == 0.0
+
+
+def test_invasive_cover_grows_when_below_max():
+    assert invasive_spread(10.0, growth_rate=0.3, max_cover=60) == pytest.approx(10 + 0.3 * 10 * (1 - 10 / 60))
+
+
+def test_invasive_cover_stays_at_max():
+    assert invasive_spread(60.0, growth_rate=0.3, max_cover=60) == pytest.approx(60.0)
+
+
+def test_invasive_cover_above_max_declines_toward_it():
+    assert 60 < invasive_spread(70.0, growth_rate=0.3, max_cover=60) < 70
+
+
+def test_invasive_cover_levels_off_over_many_years():
+    cover = 1.0
+    for _ in range(100):
+        cover = invasive_spread(cover, growth_rate=0.3, max_cover=60)
+    assert cover == pytest.approx(60, abs=0.01)
+
+
+def test_removal_takes_away_efficacy_fraction():
+    assert invasive_removal(40.0, efficacy=0.9) == pytest.approx(4.0)
+
+
+def test_complete_removal_leaves_none():
+    assert invasive_removal(40.0, efficacy=1.0) == 0.0
+
+
+# M2 Native canopy cover
+
+def test_canopy_changes_by_base_amount_without_invasives():
+    assert canopy_background_change(70.0, invasive=0, base_change=0.5, loss_per_10pct_invasive=0.2) == pytest.approx(70.5)
+
+
+def test_invasives_reduce_canopy_change():
+    # 30% invasive cover = 3 x the per-10% penalty.
+    assert canopy_background_change(70.0, invasive=30, base_change=0.5, loss_per_10pct_invasive=0.2) == pytest.approx(69.9)
+
+
+def test_canopy_stays_within_0_and_100():
+    assert canopy_background_change(99.9, invasive=0, base_change=5, loss_per_10pct_invasive=0) == 100.0
+    assert canopy_background_change(0.1, invasive=60, base_change=0, loss_per_10pct_invasive=1) == 0.0
+    assert clamp_percent(-3) == 0.0 and clamp_percent(130) == 100.0
+
+
+def test_all_planted_trees_alive_before_first_year():
+    assert planted_surviving_share(0, survival_y1=0.9, survival_annual=0.95) == 1.0
+
+
+def test_surviving_share_compounds_after_year_one():
+    assert planted_surviving_share(1, 0.9, 0.95) == pytest.approx(0.9)
+    assert planted_surviving_share(3, 0.9, 0.95) == pytest.approx(0.9 * 0.95 ** 2)
+
+
+def test_no_canopy_from_plantings_before_establishment():
+    assert planted_canopy_gain(4, years_to_canopy=5, growth_planted=2.0, surviving_share=0.8) == 0.0
+
+
+def test_canopy_gain_scales_with_survival_after_establishment():
+    assert planted_canopy_gain(6, years_to_canopy=5, growth_planted=2.0, surviving_share=0.8) == pytest.approx(1.6)
