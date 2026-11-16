@@ -194,7 +194,22 @@ survival without protection, but its PDF could not be retrieved, so it is not us
   area-weighted) / 13 years / (privet cover / 10), with privet cover 62.3 / 62 / 59% (INV_MAX_COVER sources).
   Privet in floodplain only; English ivy is not covered. Because the canopy trends were measured with today's
   invasives present, this penalty double-counts their current effect.
-- PLANT_YEARS_TO_CANOPY, CANOPY_GROWTH_PLANTED: no direct source found. Evidence on privet: Ulyshen, Horn & Hanula (2022), *Front. Ecol. Evol.* 10:832268, Oconee River
+- **PLANT_YEARS_TO_CANOPY = 3.0 / 6.4 / 17.9 years** (derivation by Claude, 2026-11-16): years until planted
+  trees pass 5 m, the lidar canopy height threshold, assuming steady height growth. Davis & Trettin (2006),
+  *Biomass and Bioenergy* 30:769–777, planted on former farmland in South Carolina: sycamore 11.6 m and
+  sweetgum 5.5 m at 7 years (→ 3.0 and 6.4 years to 5 m). Stanturf et al. (2009), *Forest Ecology and
+  Management* 257:1803–1814, Mississippi bottomland: planted oak 1.4 m at 5 years (→ 17.9; a linear
+  extrapolation from the slow first years, so probably too long).
+- **CANOPY_GROWTH_PLANTED = 18.24 / 24.26 / 46.17 %-points per year at full survival** (derivation by Claude):
+  Vermont NRCS Specification Guide Sheet for Riparian Forest Buffer (391), 2009: buffers are "expected to
+  reach crown closure at 10-20 years" when stocked with at least 200 tall trees per acre (a Maryland
+  Piedmont monitoring study reports most buffers closed by year 15). The rate is calibrated so the model's
+  rule reaches 100% at 20 / 15 / 10 years (15 = midpoint of the stated range), with gain starting at year 7
+  and mid survival (0.93 first year, 0.93 per year after): rate = 100 / Σ(t = 7..T) 0.93 × 0.93^(t−1).
+  The rate is high because few planted trees are alive by year 7–20 under these survival rates.
+  Rejected: USFS Urban Tree Database (McPherson et al. 2016) Piedmont growth equations. They describe
+  nursery-stock street trees, which reach 5 m by age 1–5 and would close canopy in 2–5 years.
+- Evidence on privet: Ulyshen, Horn & Hanula (2022), *Front. Ecol. Evol.* 10:832268, Oconee River
   floodplains, Georgia Piedmont: 13 years after privet removal, native basal area was 24% higher than in
   still-invaded plots (34.7 vs 28.1 m²/ha) and regenerating stems ~4× more abundant, but growth of existing
   trees did not differ. So privet mainly suppresses regeneration rather than killing canopy trees; no canopy
