@@ -63,6 +63,16 @@ def test_patches_without_field_data_start_at_default_invasive_cover():
     assert out["per_patch"]["invasive_pct"][0, 1] == 10.0
 
 
+def test_starting_cover_above_ceiling_is_capped_and_gives_no_canopy_credit():
+    landscape = make_landscape()
+    landscape.patches.loc[1, "invasive_cover_pct"] = 90.0
+    params = {**TEST_PARAMS, "CANOPY_LOSS_PER_10PCT_INVASIVE": 1.0}
+    out = run_scenario(landscape, BASELINE, params, horizon=3)
+    assert out["per_patch"]["invasive_pct"][0, 1] == 60.0
+    assert np.allclose(out["per_patch"]["invasive_pct"][:, 1], 60.0)
+    assert np.allclose(out["per_patch"]["canopy_pct"][:, 1], 50.0)
+
+
 def test_water_patch_has_no_invasives_or_erosion():
     out = run_scenario(make_landscape(), BASELINE, TEST_PARAMS, horizon=3)
     assert np.isnan(out["per_patch"]["invasive_pct"][:, 2]).all()

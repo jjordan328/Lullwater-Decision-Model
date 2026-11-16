@@ -39,6 +39,8 @@ land patches (Jack, 2026-11-16). Both rates are measured at Lullwater from the U
 series 2011–2021 (`scripts/canopy_trend.py`). Because those rates already include the invasives present
 at the start, only the change in invasive cover since year 0 is penalized (re-centred, Jack 2026-11-16):
 spread beyond the starting cover lowers canopy, removal below it raises canopy.
+Starting invasive cover is first capped at the growth ceiling `INV_MAX_COVER` drawn for the run (Jack, 2026-11-16),
+so a patch mapped above the ceiling (P11, 89.5%) holds steady with no action instead of falling to it.
 
 clamped to 0–100%.
 

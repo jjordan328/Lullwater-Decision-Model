@@ -157,6 +157,9 @@ def run_scenario(landscape: Landscape, scenario: Scenario, p: dict[str, float],
     invasive = patches["invasive_cover_pct"].to_numpy(float).copy()
     invasive[land & np.isnan(invasive)] = p.get("INV_INIT_COVER_DEFAULT", np.nan)
     invasive[~land] = 0.0
+    # Jack's decision (2026-11-16): starting cover above the growth ceiling is capped at the ceiling, so a
+    # patch with no action does not lose invasives (and gain canopy) just by falling to the ceiling.
+    invasive = np.minimum(invasive, p["INV_MAX_COVER"])
     invasive_start = invasive.copy()
     canopy = patches["canopy_cover_pct"].to_numpy(float).copy()
     is_forest = patches["habitat_type"].isin(FOREST_HABITATS).to_numpy()
