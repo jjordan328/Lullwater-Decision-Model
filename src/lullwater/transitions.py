@@ -53,9 +53,18 @@ def trail_multiplier(share_in_trail_corridor: float, trail_erosion_mult: float) 
     return 1 + share_in_trail_corridor * (trail_erosion_mult - 1)
 
 
-def erosion_raw(k_factor: float, ls_factor: float, c_factor: float, trail_mult: float = 1.0) -> float:
-    """RUSLE-style erosion score: soil erodibility x slope x cover x trail effect (rainfall cancels out)."""
-    return k_factor * ls_factor * c_factor * trail_mult
+def bank_multiplier(stabilized: bool, bank_erosion_reduction: float) -> float:
+    """Whole-patch erosion multiplier for streambank work: (1 - reduction) if the patch's bank is stabilized, else 1.
+
+    Jack chose to scale the whole patch index rather than report bank erosion separately (2026-11-16).
+    """
+    return 1.0 - bank_erosion_reduction if stabilized else 1.0
+
+
+def erosion_raw(k_factor: float, ls_factor: float, c_factor: float, trail_mult: float = 1.0,
+                bank_mult: float = 1.0) -> float:
+    """RUSLE-style erosion score: soil erodibility x slope x cover x trail x bank effects (rainfall cancels out)."""
+    return k_factor * ls_factor * c_factor * trail_mult * bank_mult
 
 
 def erosion_index(raw: float, baseline_max_raw: float) -> float:

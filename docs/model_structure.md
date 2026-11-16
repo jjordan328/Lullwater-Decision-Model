@@ -57,8 +57,10 @@ rescaled to 0–1 across all patches in the baseline (no-action) year 0.
   `RUSLE_C_AFTER_REMOVAL` (bare soil is temporarily exposed).
 - Trails: the part of a patch within `TRAIL_CORRIDOR_WIDTH` of an open trail gets
   `TRAIL_EROSION_MULT`. Closing a trail (I4) removes that multiplier.
-- Streambanks (I3): in stabilized stream-side patches, the bank component is reduced by
-  `BANK_EROSION_REDUCTION`.
+- Streambanks (I3): in a patch whose streambank is stabilized, the whole patch index is multiplied
+  by `bank_multiplier = 1 − BANK_EROSION_REDUCTION`; otherwise `bank_multiplier = 1` (Jack, 2026-11-16).
+  This treats the stream-side patch's erosion as mostly bank erosion. Bank erosion is not reported
+  as a separate sub-metric.
 
 ## M4 Connectivity along the creek corridor
 

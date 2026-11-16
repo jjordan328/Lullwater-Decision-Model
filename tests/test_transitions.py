@@ -2,7 +2,7 @@
 
 import pytest
 
-from lullwater.transitions import (canopy_background_change, clamp_percent, corridor_connectivity, erosion_index,
+from lullwater.transitions import (bank_multiplier, canopy_background_change, clamp_percent, corridor_connectivity, erosion_index,
                                    erosion_raw, invasive_removal, invasive_spread, open_trail_length,
                                    planted_canopy_gain, planted_surviving_share, trail_multiplier)
 
@@ -92,6 +92,16 @@ def test_erosion_raw_is_product_of_factors():
 def test_erosion_index_is_one_for_worst_baseline_patch():
     assert erosion_index(0.012, baseline_max_raw=0.012) == 1.0
     assert erosion_index(0.006, baseline_max_raw=0.012) == 0.5
+
+
+def test_unstabilized_bank_leaves_erosion_unchanged():
+    assert bank_multiplier(False, bank_erosion_reduction=0.87) == 1.0
+
+
+def test_stabilized_bank_scales_whole_patch_erosion():
+    mult = bank_multiplier(True, bank_erosion_reduction=0.87)
+    assert mult == pytest.approx(0.13)
+    assert erosion_raw(0.3, 2.0, 0.01, bank_mult=mult) == pytest.approx(0.13 * erosion_raw(0.3, 2.0, 0.01))
 
 
 def test_lower_cover_factor_lowers_erosion():
