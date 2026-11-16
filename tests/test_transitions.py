@@ -51,6 +51,17 @@ def test_invasives_reduce_canopy_change():
     assert canopy_background_change(70.0, invasive=30, base_change=0.5, loss_per_10pct_invasive=0.2) == pytest.approx(69.9)
 
 
+def test_starting_invasives_are_not_penalized_again():
+    # The base rate already includes the starting invasives: no extra loss while cover stays at the start.
+    assert canopy_background_change(70.0, invasive=40, base_change=-0.2, loss_per_10pct_invasive=0.2,
+                                     invasive_start=40) == pytest.approx(69.8)
+
+
+def test_removal_below_starting_cover_adds_canopy():
+    assert canopy_background_change(70.0, invasive=10, base_change=0.0, loss_per_10pct_invasive=0.2,
+                                     invasive_start=40) == pytest.approx(70.6)
+
+
 def test_canopy_stays_within_0_and_100():
     assert canopy_background_change(99.9, invasive=0, base_change=5, loss_per_10pct_invasive=0) == 100.0
     assert canopy_background_change(0.1, invasive=60, base_change=0, loss_per_10pct_invasive=1) == 0.0

@@ -128,6 +128,13 @@ def test_planting_adds_canopy_only_after_establishment():
     assert out["cost_by_year"][1] == pytest.approx(400 * a * 5 + 100 * a)  # plants + first year's maintenance
 
 
+def test_baseline_canopy_follows_base_rate_while_invasives_stay_at_start():
+    params = {**TEST_PARAMS, "INV_GROWTH_RATE": 0.0, "CANOPY_BASE_CHANGE_FOREST": -0.5,
+              "CANOPY_LOSS_PER_10PCT_INVASIVE": 1.0}
+    out = run_scenario(make_landscape(), BASELINE, params, horizon=4)
+    assert out["per_patch"]["canopy_pct"][4, 0] == pytest.approx(90.0 - 4 * 0.5)
+
+
 def test_forest_and_open_patches_use_their_own_canopy_rates():
     params = {**TEST_PARAMS, "CANOPY_BASE_CHANGE_FOREST": -1.0, "CANOPY_BASE_CHANGE_OPEN": 2.0}
     out = run_scenario(make_landscape(), BASELINE, params, horizon=1)

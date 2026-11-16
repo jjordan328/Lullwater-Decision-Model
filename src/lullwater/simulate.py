@@ -157,6 +157,7 @@ def run_scenario(landscape: Landscape, scenario: Scenario, p: dict[str, float],
     invasive = patches["invasive_cover_pct"].to_numpy(float).copy()
     invasive[land & np.isnan(invasive)] = p.get("INV_INIT_COVER_DEFAULT", np.nan)
     invasive[~land] = 0.0
+    invasive_start = invasive.copy()
     canopy = patches["canopy_cover_pct"].to_numpy(float).copy()
     is_forest = patches["habitat_type"].isin(FOREST_HABITATS).to_numpy()
     base_change = np.where(is_forest, p["CANOPY_BASE_CHANGE_FOREST"], p["CANOPY_BASE_CHANGE_OPEN"])
@@ -255,7 +256,7 @@ def run_scenario(landscape: Landscape, scenario: Scenario, p: dict[str, float],
                                                                          p["PLANT_SURVIVAL_ANNUAL"]))
                        for py in planted_years[i])
             new_canopy[i] = tr.clamp_percent(tr.canopy_background_change(
-                canopy[i], invasive[i], base_change[i], p["CANOPY_LOSS_PER_10PCT_INVASIVE"]) + gain)
+                canopy[i], invasive[i], base_change[i], p["CANOPY_LOSS_PER_10PCT_INVASIVE"], invasive_start[i]) + gain)
         canopy = new_canopy
         for i in np.flatnonzero(land):
             invasive[i] = tr.invasive_spread(invasive[i], p["INV_GROWTH_RATE"], p["INV_MAX_COVER"])

@@ -26,9 +26,13 @@ def invasive_removal(cover: float, efficacy: float) -> float:
 # M2 Native canopy cover
 
 def canopy_background_change(canopy: float, invasive: float, base_change: float,
-                             loss_per_10pct_invasive: float) -> float:
-    """Canopy changes by a fixed amount per year, minus a penalty for every 10% of invasive cover."""
-    return clamp_percent(canopy + base_change - loss_per_10pct_invasive * (invasive / 10))
+                             loss_per_10pct_invasive: float, invasive_start: float = 0.0) -> float:
+    """Canopy changes by the measured base rate, minus a penalty for every 10% of invasive cover above the start.
+
+    The base rate was measured with the starting invasives present, so only the change in invasive cover since
+    year 0 is penalized (Jack, 2026-11-16); cover below the start (after removal) gives a canopy gain.
+    """
+    return clamp_percent(canopy + base_change - loss_per_10pct_invasive * ((invasive - invasive_start) / 10))
 
 
 def planted_surviving_share(years_since_planting: int, survival_y1: float, survival_annual: float) -> float:

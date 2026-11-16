@@ -32,11 +32,13 @@ for a land patch with no value.
 regeneration, and mortality), reduced where invasives are dense (English ivy loads and kills
 trees; privet suppresses tree seedlings).
 
-    C[t+1] = C[t] + CANOPY_BASE_CHANGE_<group> − CANOPY_LOSS_PER_10PCT_INVASIVE × (I[t] / 10)
+    C[t+1] = C[t] + CANOPY_BASE_CHANGE_<group> − CANOPY_LOSS_PER_10PCT_INVASIVE × ((I[t] − I[0]) / 10)
 
 where <group> is FOREST for oak, oak-beech, mixed and floodplain forest patches and OPEN for the other
 land patches (Jack, 2026-11-16). Both rates are measured at Lullwater from the USFS Tree Canopy Cover
-series 2011–2021 (`scripts/canopy_trend.py`).
+series 2011–2021 (`scripts/canopy_trend.py`). Because those rates already include the invasives present
+at the start, only the change in invasive cover since year 0 is penalized (re-centred, Jack 2026-11-16):
+spread beyond the starting cover lowers canopy, removal below it raises canopy.
 
 clamped to 0–100%.
 
