@@ -47,6 +47,16 @@ def removal_year_cover_factor(c_cover: float, c_after_removal: float, share_expo
 
 # M2 Native canopy cover
 
+def invasive_seen_by_canopy(invasive: float, invasive_start: float, years_since_clearing: float | None,
+                            years_to_canopy: float) -> float:
+    """Invasive cover the canopy rule responds to. Spread above the starting cover lowers canopy at once; cover
+    removed below the start only adds canopy once regenerating trees have had years_to_canopy years to reach
+    canopy height (Jack, 2026-11-17). Until then the canopy rule sees the starting cover (no gain, no loss)."""
+    if invasive >= invasive_start or years_since_clearing is None or years_since_clearing >= years_to_canopy:
+        return invasive
+    return invasive_start
+
+
 def canopy_background_change(canopy: float, invasive: float, base_change: float,
                              loss_per_10pct_invasive: float, invasive_start: float = 0.0) -> float:
     """Canopy changes by the measured base rate, minus a penalty for every 10% of invasive cover above the start.

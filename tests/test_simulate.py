@@ -267,3 +267,14 @@ def test_follow_up_on_almost_clear_patch_barely_raises_erosion():
     e = out["per_patch"]["erosion_index"][:, 0]
     assert e[1] > e[0] * 2                       # first clearing exposes about half the patch
     assert e[3] < e[0] * 1.05                    # follow-up removes ~0.5% cover: almost no exposure
+
+
+def test_clearing_adds_canopy_only_after_years_to_canopy():
+    land = make_landscape()
+    land.patches.loc[0, "invasive_cover_pct"] = 50.0
+    params = {**TEST_PARAMS, "INV_GROWTH_RATE": 0.0, "CANOPY_LOSS_PER_10PCT_INVASIVE": 1.0,
+              "PLANT_YEARS_TO_CANOPY": 3.0, "REMOVAL_EFFICACY": 1.0}
+    out = run_scenario(land, Scenario("c", [Action("I1", (1,), patch_ids=("P01",))]), params, horizon=5)
+    canopy = out["per_patch"]["canopy_pct"][:, 0]
+    assert canopy[1] == canopy[0] and canopy[3] == canopy[0]   # years 1-3 (0-2 years since clearing): no gain
+    assert canopy[4] == pytest.approx(min(canopy[0] + 5.0, 100))  # 3 years after clearing: +1 point per 10% removed

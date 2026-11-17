@@ -12,10 +12,10 @@ from rasterio.features import geometry_mask
 # LAS classes left out of canopy height: 6 = building, 7 = low noise, 17 = bridge deck, 18 = high noise.
 EXCLUDED_CLASSES = (6, 7, 17, 18)
 
-# Height (m) a cell's tallest return must reach to count as tree canopy. Chosen above the height
-# of Chinese privet (up to ~3 m; Hanula et al. 2009 rating scale) so dense privet is not counted as
-# canopy. (Claude's choice, 2026-11-15; see docs/decisions.md.)
-CANOPY_HEIGHT_M = 5.0
+# Height (m) a cell's tallest return must reach to count as tree canopy. Set above the height floodplain
+# Chinese privet reaches (a midstory "up to about 10 m", Ulyshen, Horn & Hanula 2022), so privet is not
+# counted as tree canopy. Jack, 2026-11-17 (was 5 m, which counted floodplain privet thickets as canopy).
+CANOPY_HEIGHT_M = 10.0
 
 
 def max_height_grid(laz_paths: list[Path], dem_path: Path) -> np.ndarray:

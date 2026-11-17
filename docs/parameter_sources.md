@@ -219,20 +219,23 @@ survival without protection, but its PDF could not be retrieved, so it is not us
   recovers by 2021, so the forest slope rests largely on that one step (cause not checked; a storm is one
   possibility). These are net changes under current conditions, including today's invasives, so they overlap
   with the invasive penalty. The 2010 vs 2019 lidar comparison was rejected (leaf-off vs leaf-on).
-- **CANOPY_LOSS_PER_10PCT_INVASIVE = 0.108 / 0.218 / 0.339 %-points per year per 10% invasive cover**
+- **CANOPY_LOSS_PER_10PCT_INVASIVE = 0.102 / 0.206 / 0.321 %-points per year per 10% invasive cover** (re-derived 2026-11-17 with Lullwater forest canopy 86.5% at the 10 m threshold, was 91.2% at 5 m; previously 0.108 / 0.218 / 0.339)
   (Jack chose the Oconee study, 2026-11-16; derivation by Claude). Basal area 13 years after privet removal:
   restored 34.73 ± 0.76, still-invaded 28.05 ± 2.66 m²/ha, a 19.2% deficit (9.6–28.5% using ± values).
   Assumes canopy cover scales with basal area. Penalty = deficit × 91.2% (Lullwater forest lidar canopy,
   area-weighted) / 13 years / (privet cover / 10), with privet cover 62.3 / 62 / 59% (INV_MAX_COVER sources).
   Privet in floodplain only; English ivy is not covered. Because the canopy trends were measured with today's
   invasives present, this penalty double-counts their current effect.
-- **PLANT_YEARS_TO_CANOPY = 3.0 / 6.4 / 17.9 years** (derivation by Claude, 2026-11-16): years until planted
-  trees pass 5 m, the lidar canopy height threshold, assuming steady height growth. Davis & Trettin (2006),
+- **PLANT_YEARS_TO_CANOPY = 6.0 / 12.7 / 35.7 years** (re-derived 2026-11-17 for the 10 m canopy threshold;
+  was 3.0 / 6.4 / 17.9 years to 5 m): years until planted trees pass 10 m, assuming steady height growth
+  (sycamore 7 × 10/11.6; sweetgum 7 × 10/5.5; oak 5 × 10/1.4). Also the delay before canopy recovers after
+  invasive clearing (Jack, 2026-11-17). The oak value is a long linear extrapolation. Original derivation: Davis & Trettin (2006),
   *Biomass and Bioenergy* 30:769–777, planted on former farmland in South Carolina: sycamore 11.6 m and
   sweetgum 5.5 m at 7 years (→ 3.0 and 6.4 years to 5 m). Stanturf et al. (2009), *Forest Ecology and
   Management* 257:1803–1814, Mississippi bottomland: planted oak 1.4 m at 5 years (→ 17.9; a linear
   extrapolation from the slow first years, so probably too long).
-- **CANOPY_GROWTH_PLANTED = 18.24 / 24.26 / 46.17 %-points per year at full survival** (derivation by Claude):
+- **CANOPY_GROWTH_PLANTED = 18.24 / 24.26 / 46.17 %-points per year at full survival** (derivation by Claude;
+  NOT re-derived for the 10 m threshold: its calibration assumed gain starting at year 7, now 13 at mid):
   Vermont NRCS Specification Guide Sheet for Riparian Forest Buffer (391), 2009: buffers are "expected to
   reach crown closure at 10-20 years" when stocked with at least 200 tall trees per acre (a Maryland
   Piedmont monitoring study reports most buffers closed by year 15). The rate is calibrated so the model's

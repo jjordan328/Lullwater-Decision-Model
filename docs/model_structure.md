@@ -53,6 +53,16 @@ land patches (Jack, 2026-11-16). Both rates are measured at Lullwater from the U
 series 2011–2021 (`scripts/canopy_trend.py`). Because those rates already include the invasives present
 at the start, only the change in invasive cover since year 0 is penalized (re-centred, Jack 2026-11-16):
 spread beyond the starting cover lowers canopy, removal below it raises canopy.
+Removal only raises canopy once `PLANT_YEARS_TO_CANOPY` years have passed since the patch was first cleared
+(Jack, 2026-11-17): the Oconee removal study found the extra basal area came mostly from new stems, which take
+years to reach canopy height. Until then the canopy rule uses the starting cover (no gain). Spread above the
+starting cover still lowers canopy immediately.
+
+**Canopy cover data:** share of 1 m lidar cells (USGS 3DEP, April 2019) whose tallest return is at least
+**10 m** above ground (Jack, 2026-11-17; was 5 m). Floodplain privet forms a midstory up to about 10 m
+(Ulyshen et al. 2022), and at 5 m floodplain patches had 8–26% of their area topped by 5–10 m vegetation
+against 3–5% in upland forest, so privet was being counted as tree canopy. Floodplain canopy fell most
+(P03 82 → 59%, P11 86 → 73%); upland forest by 3–5 points.
 Starting invasive cover is first capped at the growth ceiling `INV_MAX_COVER` drawn for the run (Jack, 2026-11-16),
 so a patch mapped above the ceiling (P11, 89.5%) holds steady with no action instead of falling to it.
 

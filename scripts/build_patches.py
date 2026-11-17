@@ -32,7 +32,7 @@ from lullwater.zones import MAP7_LEGEND, MAP7_PATH, OPEN_WATER, build_zones
 
 PROCESSED = PROJECT_ROOT / "data" / "processed"
 DATA_SOURCE = ("Zones: Lullwater Comprehensive Management Plan (2002) Map 7, traced automatically; lakes from OSM. "
-               "Canopy cover: USGS 3DEP lidar, April 2019 (leaf-on), share of 1 m cells with returns >= 5 m. "
+               "Canopy cover: USGS 3DEP lidar, April 2019 (leaf-on), share of 1 m cells with returns >= 10 m. "
                "Invasive cover: share of area inside invasive zones on Map 8 (2002), an extent proxy.")
 CANOPY_HEIGHT_PATH = PROJECT_ROOT / "data" / "processed" / "canopy_height_2019.tif"
 

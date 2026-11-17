@@ -164,3 +164,11 @@ def test_removal_year_cover_factor_blends_by_share_exposed():
     assert removal_year_cover_factor(0.001, 0.01, 0.0) == 0.001
     assert removal_year_cover_factor(0.001, 0.01, 1.0) == 0.01
     assert removal_year_cover_factor(0.001, 0.01, 0.5) == pytest.approx(0.0055)
+
+
+def test_canopy_only_gains_from_clearing_after_regrowth_delay():
+    from lullwater.transitions import invasive_seen_by_canopy
+    assert invasive_seen_by_canopy(70, 60, None, 6) == 70        # spread above start counts at once
+    assert invasive_seen_by_canopy(1, 60, 3, 6) == 60            # cleared 3 years ago: no gain yet
+    assert invasive_seen_by_canopy(1, 60, 6, 6) == 1             # delay over: full gain
+    assert invasive_seen_by_canopy(70, 60, 2, 6) == 70           # regrowth above start still counts

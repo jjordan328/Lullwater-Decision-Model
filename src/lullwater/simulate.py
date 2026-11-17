@@ -34,7 +34,7 @@ CORE_PARAMETERS = ["INV_SPREAD_RATE", "INV_SPREAD_RATE_UPLAND", "INV_MAX_COVER",
                    "CANOPY_LOSS_PER_10PCT_INVASIVE",
                    "TRAIL_CORRIDOR_WIDTH", "RUSLE_C_BARE_TRAIL", *DISCOUNT_RATE_IDS]
 INTERVENTION_PARAMETERS = {
-    "I1": ["INV_GROWTH_RATE", "REMOVAL_EFFICACY", "RUSLE_C_AFTER_REMOVAL", "COST_REMOVAL_INITIAL", "COST_REMOVAL_FOLLOWUP",
+    "I1": ["INV_GROWTH_RATE", "PLANT_YEARS_TO_CANOPY", "REMOVAL_EFFICACY", "RUSLE_C_AFTER_REMOVAL", "COST_REMOVAL_INITIAL", "COST_REMOVAL_FOLLOWUP",
            "LABOR_REMOVAL_INITIAL"],
     "I2": ["PLANT_DENSITY", "PLANT_SURVIVAL_Y1", "PLANT_SURVIVAL_ANNUAL", "PLANT_YEARS_TO_CANOPY",
            "CANOPY_GROWTH_PLANTED", "COST_PLANTING_PER_PLANT", "COST_PLANTING_MAINT"],
@@ -175,6 +175,7 @@ def run_scenario(landscape: Landscape, scenario: Scenario, p: dict[str, float],
     open_trails = np.ones(len(landscape.trails), bool)
     stabilized = np.zeros(n, bool)
     removal_count = np.zeros(n, int)
+    first_cleared = np.full(n, np.nan)  # year of each patch's first invasive clearing
     planted_years: list[list[int]] = [[] for _ in range(n)]
     corridor_cache: dict[bytes, np.ndarray] = {}
 
@@ -228,6 +229,8 @@ def run_scenario(landscape: Landscape, scenario: Scenario, p: dict[str, float],
                     before = invasive[i]
                     invasive[i] = tr.invasive_removal(invasive[i], p["REMOVAL_EFFICACY"])
                     exposed[i] = min(1.0, exposed[i] + (before - invasive[i]) / 100)
+                    if np.isnan(first_cleared[i]):
+                        first_cleared[i] = year
                     if removal_count[i] == 0:
                         cost += p["COST_REMOVAL_INITIAL"] * acres[i]
                         volunteer_hours += p["LABOR_REMOVAL_INITIAL"] * acres[i]
@@ -262,8 +265,11 @@ def run_scenario(landscape: Landscape, scenario: Scenario, p: dict[str, float],
                                               tr.planted_surviving_share(year - py, p["PLANT_SURVIVAL_Y1"],
                                                                          p["PLANT_SURVIVAL_ANNUAL"]))
                        for py in planted_years[i])
+            seen = tr.invasive_seen_by_canopy(
+                invasive[i], invasive_start[i], None if np.isnan(first_cleared[i]) else year - first_cleared[i],
+                p.get("PLANT_YEARS_TO_CANOPY", 0.0))
             new_canopy[i] = tr.clamp_percent(tr.canopy_background_change(
-                canopy[i], invasive[i], base_change[i], p["CANOPY_LOSS_PER_10PCT_INVASIVE"], invasive_start[i]) + gain)
+                canopy[i], seen, base_change[i], p["CANOPY_LOSS_PER_10PCT_INVASIVE"], invasive_start[i]) + gain)
         canopy = new_canopy
         for i in np.flatnonzero(land):
             rate = tr.invasive_rate(habitats[i], mapped_at_start[i], removal_count[i] > 0, p["INV_SPREAD_RATE"],
