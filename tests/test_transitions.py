@@ -172,3 +172,10 @@ def test_canopy_only_gains_from_clearing_after_regrowth_delay():
     assert invasive_seen_by_canopy(1, 60, 3, 6) == 60            # cleared 3 years ago: no gain yet
     assert invasive_seen_by_canopy(1, 60, 6, 6) == 1             # delay over: full gain
     assert invasive_seen_by_canopy(70, 60, 2, 6) == 70           # regrowth above start still counts
+
+
+def test_planted_gain_is_scaled_and_capped_by_cleared_share():
+    from lullwater.transitions import limit_planted_gain
+    assert limit_planted_gain(20, cleared_share=0.5, already_added=0) == 10
+    assert limit_planted_gain(20, cleared_share=0.5, already_added=45) == 5
+    assert limit_planted_gain(20, cleared_share=0.0, already_added=0) == 0

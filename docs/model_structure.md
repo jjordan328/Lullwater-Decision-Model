@@ -75,6 +75,12 @@ clamped to 0–100%.
 
 `PLANT_DENSITY` and costs per plant set the cost of planting.
 
+Planting covers only the ground cleared of invasives (Jack, 2026-11-17): the cleared share of a patch is the
+invasive cover removed at its first clearing ÷ 100 (e.g. P11, 62% cover → 0.61). The whole-patch gain above
+is multiplied by that share, plantings can add at most share × 100 points in total, and plant and upkeep costs
+are charged on that share of the patch's acres. A plan that plants an area not cleared in the same or an
+earlier year is rejected. Clearing is applied before planting within a year.
+
 ## M3 Erosion risk (relative index, RUSLE-inspired)
 
 RUSLE estimates soil loss as A = R × K × LS × C × P. For comparing patches and scenarios
@@ -129,7 +135,7 @@ discounted at 3% and at 7% (`DISCOUNT_RATE_3`, `DISCOUNT_RATE_7`; OMB Circular A
   RUSLE cover factor); the creek through Candler Lake is left out of the creek corridor.
 - Preserve-wide metrics are area-weighted means over land patches (erosion: land patches with K and LS).
 - Costs: removal = `COST_REMOVAL_INITIAL` per acre the first time a patch is treated, `COST_REMOVAL_FOLLOWUP`
-  after; planting = `PLANT_DENSITY` × acres × `COST_PLANTING_PER_PLANT`, plus `COST_PLANTING_MAINT` per acre
+  after; planting = `PLANT_DENSITY` × cleared acres × `COST_PLANTING_PER_PLANT`, plus `COST_PLANTING_MAINT` per cleared acre
   each year until `PLANT_YEARS_TO_CANOPY`; bank work = `COST_BANK_STABILIZATION` × creek length in the patch;
   trail closure = `COST_TRAIL_CLOSURE` × trail length. Year 1 is undiscounted. Volunteer labour
   (`LABOR_REMOVAL_INITIAL` × `VOLUNTEER_HOUR_VALUE`) is reported separately, not added to cost.

@@ -22,8 +22,9 @@ INTERVENTION_HELP = {
     "I1": "Cut and herbicide-treat invasive plants (mainly Chinese privet and English ivy). Each treatment removes "
           "most of the cover, which then slowly grows back unless treated again. Soil is briefly exposed in "
           "treatment years, so erosion rises that year.",
-    "I2": "Plant native seedlings after invasives are removed. Some die; survivors start adding tree canopy after "
-          "a few years. Includes plants, labour, protection and yearly upkeep until established.",
+    "I2": "Plant native seedlings on the ground cleared of invasives (so the area must be cleared first, in the same "
+          "or an earlier year). Some die; survivors start adding tree canopy once they reach canopy height. Cost "
+          "covers plants, labour, protection and yearly upkeep for the cleared part of each area only.",
     "I3": "Structural work (e.g. rock or log toes, regrading, live stakes) along the creek where it runs through "
           "the chosen areas. Lowers the erosion risk of those areas.",
     "I4": "Close chosen trails and restore the ground. Removes trampling erosion but reduces walking access. "
@@ -89,6 +90,13 @@ def validate_scenario(scenario: Scenario, patch_ids: set[str], creek_patch_ids: 
                 problems.append(f"{label}: unknown trails {unknown_trails}")
         elif not action.patch_ids:
             problems.append(f"{label}: no patches given")
+        if action.intervention_id == "I2" and action.years:
+            cleared = {pid for a in scenario.actions if a.intervention_id == "I1" and a.years
+                       and min(a.years) <= min(action.years) for pid in a.patch_ids}
+            not_cleared = sorted(set(action.patch_ids) - cleared)
+            if not_cleared:
+                problems.append(f"{label}: planting only covers ground cleared of invasives; clear {not_cleared} "
+                                "in the same or an earlier year")
     return problems
 
 

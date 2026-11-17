@@ -176,6 +176,8 @@ def run_scenario(landscape: Landscape, scenario: Scenario, p: dict[str, float],
     stabilized = np.zeros(n, bool)
     removal_count = np.zeros(n, int)
     first_cleared = np.full(n, np.nan)  # year of each patch's first invasive clearing
+    cleared_share = np.zeros(n)          # share of each patch cleared of invasives (cover removed at first clearing)
+    planted_added = np.zeros(n)          # canopy points added by plantings so far
     planted_years: list[list[int]] = [[] for _ in range(n)]
     corridor_cache: dict[bytes, np.ndarray] = {}
 
@@ -218,7 +220,8 @@ def run_scenario(landscape: Landscape, scenario: Scenario, p: dict[str, float],
     for year in range(1, horizon + 1):
         exposed = np.zeros(n)  # share of each patch with soil exposed by removal this year
         cost = 0.0
-        for action in scenario.actions:
+        # Clearing (I1) is applied before planting (I2) in the same year, so planting can follow clearing.
+        for action in sorted(scenario.actions, key=lambda a: a.intervention_id):
             if year not in action.years:
                 continue
             idx = [index_of[pid] for pid in action.patch_ids]
@@ -231,6 +234,7 @@ def run_scenario(landscape: Landscape, scenario: Scenario, p: dict[str, float],
                     exposed[i] = min(1.0, exposed[i] + (before - invasive[i]) / 100)
                     if np.isnan(first_cleared[i]):
                         first_cleared[i] = year
+                        cleared_share[i] = (before - invasive[i]) / 100
                     if removal_count[i] == 0:
                         cost += p["COST_REMOVAL_INITIAL"] * acres[i]
                         volunteer_hours += p["LABOR_REMOVAL_INITIAL"] * acres[i]
@@ -240,7 +244,7 @@ def run_scenario(landscape: Landscape, scenario: Scenario, p: dict[str, float],
             elif action.intervention_id == "I2":
                 for i in idx:
                     planted_years[i].append(year)
-                    cost += p["PLANT_DENSITY"] * acres[i] * p["COST_PLANTING_PER_PLANT"]
+                    cost += p["PLANT_DENSITY"] * acres[i] * cleared_share[i] * p["COST_PLANTING_PER_PLANT"]
             elif action.intervention_id == "I3":
                 for i in idx:
                     if not stabilized[i]:
@@ -257,7 +261,7 @@ def run_scenario(landscape: Landscape, scenario: Scenario, p: dict[str, float],
         for i in range(n):
             establishing = any(0 <= year - py < p.get("PLANT_YEARS_TO_CANOPY", 0) for py in planted_years[i])
             if establishing:
-                cost += p["COST_PLANTING_MAINT"] * acres[i]
+                cost += p["COST_PLANTING_MAINT"] * acres[i] * cleared_share[i]
 
         new_canopy = canopy.copy()
         for i in np.flatnonzero(land):
@@ -265,6 +269,8 @@ def run_scenario(landscape: Landscape, scenario: Scenario, p: dict[str, float],
                                               tr.planted_surviving_share(year - py, p["PLANT_SURVIVAL_Y1"],
                                                                          p["PLANT_SURVIVAL_ANNUAL"]))
                        for py in planted_years[i])
+            gain = tr.limit_planted_gain(gain, cleared_share[i], planted_added[i])
+            planted_added[i] += gain
             seen = tr.invasive_seen_by_canopy(
                 invasive[i], invasive_start[i], None if np.isnan(first_cleared[i]) else year - first_cleared[i],
                 p.get("PLANT_YEARS_TO_CANOPY", 0.0))

@@ -82,6 +82,13 @@ def planted_canopy_gain(years_since_planting: int, years_to_canopy: float, growt
     return growth_planted * surviving_share
 
 
+def limit_planted_gain(gain_full_patch: float, cleared_share: float, already_added: float) -> float:
+    """Planting only covers ground cleared of invasives (Jack, 2026-11-17): scale a whole-patch canopy gain by
+    the cleared share of the patch, and stop once plantings have added cleared_share x 100 points in total."""
+    room = max(cleared_share * 100 - already_added, 0.0)
+    return min(gain_full_patch * cleared_share, room)
+
+
 # M3 Erosion risk (relative index)
 
 def bare_trail_erosion_mult(c_bare_trail: float, c_cover: float) -> float:
