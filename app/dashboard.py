@@ -153,7 +153,7 @@ def patch_map(highlight: set[str]) -> dict:
     }
 
 
-AXIS_FORMAT = {"invasive_pct": ".0f", "canopy_pct": ".0f", "erosion_index": ".3f", "connectivity": ".2f",
+AXIS_FORMAT = {"invasive_pct": ".0f", "canopy_pct": ".0f", "erosion_index": ".3f", "creek_canopy_pct": ".0f",
                "open_trail_m": ",.0f"}
 
 
@@ -392,8 +392,7 @@ def over_time(summary: pd.DataFrame):
     if len(groups) == 1 and len(groups[0]) == plans:
         value = summary.loc[summary["metric"] == metric, "median"].iloc[0]
         why = {"open_trail_m": " No plan closes trails yet: trail closure can't be modelled until it has cost data.",
-               "connectivity": " Every creek-side area keeps at least 60% tree canopy in every plan, so the share "
-                               "never changes. (This measure only changes when an area crosses the 60% line.)"}
+               }
         st.info(f"No plan changes this measure: it stays at {value:{AXIS_FORMAT[metric]}} "
                 f"({METRIC_UNITS[metric]}) for all {HORIZON_YEARS} years in every plan.{why.get(metric, '')}")
         return
@@ -437,7 +436,7 @@ def value_tab(table: pd.DataFrame, rate: str):
                f"{HORIZON_YEARS} years, and how much improvement you get for every ${PER_DOLLARS:,} spent "
                "(in today's dollars). Higher is better in both columns.")
     ranked = rank_by_metric(table, metric)
-    digits = 3 if metric in ("erosion_index", "connectivity") else 1
+    digits = 3 if metric == "erosion_index" else 1
     show = pd.DataFrame({
         "Plan": ranked["scenario"],
         f"Improvement ({BENEFIT_WORDS[metric]})": ranked["benefit_median"].round(digits),

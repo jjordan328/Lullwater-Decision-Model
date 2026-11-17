@@ -89,12 +89,16 @@ rescaled to 0–1 across all patches in the baseline (no-action) year 0.
   This treats the stream-side patch's erosion as mostly bank erosion. Bank erosion is not reported
   as a separate sub-metric.
 
-## M4 Connectivity along the creek corridor
+## M4 Tree canopy along the creek
 
 Stream-side patches are the land patches the NHD creek line crosses (P01, P04, P08, P11; Jack,
-2026-11-16). A stream-side patch counts as "connected habitat" if its native canopy cover is at least
-`CONNECT_CANOPY_THRESHOLD`. The index is the share of creek-corridor length (NHD South Fork
-Peachtree Creek within the preserve) that runs through connected patches.
+2026-11-16). The measure is their tree canopy cover, averaged with each patch weighted by the length of
+creek (NHD South Fork Peachtree Creek) inside it (Jack, 2026-11-17; length weighting: Claude). P11 holds
+351 of the 418 m of creek, so it dominates.
+
+This replaced a pass/fail connectivity share (creek length through patches with canopy ≥ 60%,
+`CONNECT_CANOPY_THRESHOLD`), which only moved when a patch crossed 60% and, after the spread-rate fix,
+was 1.0 in every plan. The threshold parameter is no longer used.
 
 ## M5 Visitor access
 

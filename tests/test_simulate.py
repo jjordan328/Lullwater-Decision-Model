@@ -17,7 +17,7 @@ from lullwater.simulate import (M2_PER_ACRE, Landscape, MissingParameters, check
 TEST_PARAMS = {
     "INV_GROWTH_RATE": 0.3, "INV_SPREAD_RATE": 0.3, "INV_SPREAD_RATE_UPLAND": 0.3, "INV_MAX_COVER": 60.0, "INV_INIT_COVER_DEFAULT": 20.0,
     "CANOPY_BASE_CHANGE_FOREST": 0.0, "CANOPY_BASE_CHANGE_OPEN": 0.0, "CANOPY_LOSS_PER_10PCT_INVASIVE": 0.0,
-    "TRAIL_CORRIDOR_WIDTH": 2.0, "RUSLE_C_BARE_TRAIL": 0.4, "CONNECT_CANOPY_THRESHOLD": 70.0,
+    "TRAIL_CORRIDOR_WIDTH": 2.0, "RUSLE_C_BARE_TRAIL": 0.4,
     "DISCOUNT_RATE_3": 0.03, "DISCOUNT_RATE_7": 0.07,
     "RUSLE_C_OAK_HARDWOOD": 0.001, "RUSLE_C_TURF": 0.003,
     "REMOVAL_EFFICACY": 0.9, "RUSLE_C_AFTER_REMOVAL": 0.01,
@@ -153,9 +153,9 @@ def test_forest_and_open_patches_use_their_own_canopy_rates():
     assert out["per_patch"]["canopy_pct"][1, 1] == pytest.approx(52.0)  # turf (open)
 
 
-def test_connectivity_counts_creek_patches_above_threshold():
+def test_creek_canopy_is_canopy_of_creek_side_patches():
     out = run_scenario(make_landscape(), BASELINE, TEST_PARAMS, horizon=1)
-    assert out["metrics"]["connectivity"][0] == 0.0  # the only creek patch has 50% canopy, below 70%
+    assert out["metrics"]["creek_canopy_pct"][0] == 50.0  # the only creek patch (turf) has 50% canopy
 
 
 def make_table(values: dict, blank=(), placeholders=()) -> pd.DataFrame:

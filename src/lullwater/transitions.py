@@ -108,13 +108,13 @@ def erosion_index(raw: float, baseline_max_raw: float) -> float:
 
 # M4 Connectivity
 
-def corridor_connectivity(corridor_lengths_m: list[float], canopies: list[float], threshold: float) -> float:
-    """Share of creek-corridor length running through stream-side patches with canopy >= threshold."""
+def corridor_canopy(corridor_lengths_m: list[float], canopies: list[float]) -> float:
+    """Average tree canopy along the creek: canopy of each creek-side patch weighted by the creek length inside it
+    (Jack, 2026-11-17; replaces the 60%-threshold connectivity share)."""
     total = sum(corridor_lengths_m)
     if total == 0:
-        return 0.0
-    connected = sum(length for length, canopy in zip(corridor_lengths_m, canopies) if canopy >= threshold)
-    return connected / total
+        return float("nan")
+    return sum(length * canopy for length, canopy in zip(corridor_lengths_m, canopies)) / total
 
 
 # M5 Visitor access

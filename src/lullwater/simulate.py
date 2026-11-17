@@ -32,7 +32,7 @@ DISCOUNT_RATE_IDS = ("DISCOUNT_RATE_3", "DISCOUNT_RATE_7")
 
 CORE_PARAMETERS = ["INV_SPREAD_RATE", "INV_SPREAD_RATE_UPLAND", "INV_MAX_COVER", "CANOPY_BASE_CHANGE_FOREST", "CANOPY_BASE_CHANGE_OPEN",
                    "CANOPY_LOSS_PER_10PCT_INVASIVE",
-                   "TRAIL_CORRIDOR_WIDTH", "RUSLE_C_BARE_TRAIL", "CONNECT_CANOPY_THRESHOLD", *DISCOUNT_RATE_IDS]
+                   "TRAIL_CORRIDOR_WIDTH", "RUSLE_C_BARE_TRAIL", *DISCOUNT_RATE_IDS]
 INTERVENTION_PARAMETERS = {
     "I1": ["INV_GROWTH_RATE", "REMOVAL_EFFICACY", "RUSLE_C_AFTER_REMOVAL", "COST_REMOVAL_INITIAL", "COST_REMOVAL_FOLLOWUP",
            "LABOR_REMOVAL_INITIAL"],
@@ -41,7 +41,7 @@ INTERVENTION_PARAMETERS = {
     "I3": ["BANK_EROSION_REDUCTION", "COST_BANK_STABILIZATION"],
     "I4": ["COST_TRAIL_CLOSURE"],
 }
-METRICS = ["invasive_pct", "canopy_pct", "erosion_index", "connectivity", "open_trail_m"]
+METRICS = ["invasive_pct", "canopy_pct", "erosion_index", "creek_canopy_pct", "open_trail_m"]
 
 
 class MissingParameters(Exception):
@@ -210,8 +210,7 @@ def run_scenario(landscape: Landscape, scenario: Scenario, p: dict[str, float],
         metrics["invasive_pct"][year] = area_mean(invasive, areas, land)
         metrics["canopy_pct"][year] = area_mean(canopy, areas, land)
         metrics["erosion_index"][year] = area_mean(erosion, areas, eroding)
-        metrics["connectivity"][year] = tr.corridor_connectivity(
-            list(creek[creek_patches]), list(canopy[creek_patches]), p["CONNECT_CANOPY_THRESHOLD"])
+        metrics["creek_canopy_pct"][year] = tr.corridor_canopy(list(creek[creek_patches]), list(canopy[creek_patches]))
         metrics["open_trail_m"][year] = tr.open_trail_length(list(trail_lengths), list(open_trails))
 
     record(0, np.zeros(n))

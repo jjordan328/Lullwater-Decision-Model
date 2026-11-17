@@ -12,12 +12,12 @@ import numpy as np
 import pandas as pd
 
 # +1: higher is better; -1: lower is better. Open trail length is the access metric (more = better access).
-METRIC_DIRECTION = {"invasive_pct": -1, "canopy_pct": 1, "erosion_index": -1, "connectivity": 1, "open_trail_m": 1}
+METRIC_DIRECTION = {"invasive_pct": -1, "canopy_pct": 1, "erosion_index": -1, "creek_canopy_pct": 1, "open_trail_m": 1}
 METRIC_LABELS = {"invasive_pct": "Invasive plant cover", "canopy_pct": "Tree canopy cover",
-                 "erosion_index": "Erosion risk", "connectivity": "Creek-side forest connection",
+                 "erosion_index": "Erosion risk", "creek_canopy_pct": "Tree canopy along the creek",
                  "open_trail_m": "Open trail length"}
 METRIC_UNITS = {"invasive_pct": "% of land", "canopy_pct": "% of land", "erosion_index": "index, 0-1",
-                "connectivity": "share of creek-side areas", "open_trail_m": "metres"}
+                "creek_canopy_pct": "% of creek-side land", "open_trail_m": "metres"}
 METRIC_HELP = {
     "invasive_pct": "Share of the preserve's land covered by invasive plants (mainly privet and English ivy), "
                     "averaged by area. Lower is better.",
@@ -25,13 +25,13 @@ METRIC_HELP = {
                   "Higher is better.",
     "erosion_index": "Relative soil-erosion risk from slope, soil, ground cover, trails and creek banks, scaled so "
                      "the riskiest area today = 1. Lower is better.",
-    "connectivity": "Share of the areas the creek runs through that keep at least 60% tree canopy (enough to count "
-                    "as forest), so wildlife can move along the creek. Higher is better.",
+    "creek_canopy_pct": "Average tree canopy in the areas the creek runs through, weighted by how much creek is in "
+                        "each — a measure of the forested corridor wildlife use along the creek. Higher is better.",
     "open_trail_m": "Total length of trails open to walkers (access). Higher is better.",
 }
 # How a positive benefit reads in words, per metric.
 BENEFIT_WORDS = {"invasive_pct": "points less invasive cover", "canopy_pct": "points more canopy",
-                 "erosion_index": "lower erosion risk (index)", "connectivity": "more creek-side areas connected",
+                 "erosion_index": "lower erosion risk (index)", "creek_canopy_pct": "points more canopy along the creek",
                  "open_trail_m": "m more open trail"}
 COST_COLUMNS = {"3%": "cost_pv_3pct", "7%": "cost_pv_7pct"}
 PER_DOLLARS = 10_000  # benefit is reported per this many dollars of present-value cost

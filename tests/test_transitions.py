@@ -2,7 +2,7 @@
 
 import pytest
 
-from lullwater.transitions import (bank_multiplier, bare_trail_erosion_mult, canopy_background_change, clamp_percent, corridor_connectivity, erosion_index,
+from lullwater.transitions import (bank_multiplier, bare_trail_erosion_mult, canopy_background_change, clamp_percent, corridor_canopy, erosion_index,
                                    erosion_raw, invasive_removal, invasive_spread, open_trail_length,
                                    planted_canopy_gain, planted_surviving_share, trail_multiplier)
 
@@ -121,12 +121,12 @@ def test_lower_cover_factor_lowers_erosion():
 
 # M4 Connectivity
 
-def test_connectivity_counts_corridor_length_above_threshold():
-    assert corridor_connectivity([100, 300], canopies=[80, 40], threshold=50) == pytest.approx(0.25)
+def test_creek_canopy_weights_by_creek_length():
+    assert corridor_canopy([100, 300], canopies=[80, 40]) == pytest.approx(50.0)
 
 
-def test_connectivity_empty_corridor_is_zero():
-    assert corridor_connectivity([], [], threshold=50) == 0.0
+def test_creek_canopy_without_creek_is_missing():
+    assert corridor_canopy([], []) != corridor_canopy([], [])  # NaN
 
 
 # M5 Access
