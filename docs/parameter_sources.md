@@ -230,7 +230,11 @@ survival without protection, but its PDF could not be retrieved, so it is not us
   area-weighted) / 13 years / (privet cover / 10), with privet cover 62.3 / 62 / 59% (INV_MAX_COVER sources).
   Privet in floodplain only; English ivy is not covered. Because the canopy trends were measured with today's
   invasives present, this penalty double-counts their current effect.
-- **PLANT_YEARS_TO_CANOPY = 6.0 / 12.7 / 35.7 years** (re-derived 2026-11-17 for the 10 m canopy threshold;
+- **PLANT_YEARS_TO_CANOPY = 6.0 / 14.6 / 21.9 years** (revised 2026-11-17, Jack): low = sycamore on SC farmland
+  (Davis & Trettin 2006, 11.6 m at 7 yr); best guess = typical planted red oaks, sweetgum and sycamore, ~45 ft at
+  age 20; high = swamp chestnut oak, ~30 ft at age 20 (both Frey et al. 2018, USDA FS e-GTR SRS-234:175–183,
+  a synthesis of published Lower Mississippi Alluvial Valley plantation heights; linear trends, fig. 4). On good
+  silt loams sweetgum reached 60 ft by 18 (≈ 9.8 yr to 10 m). Superseded values, kept for the record: 6.0 / 12.7 / 35.7 years (re-derived 2026-11-17 for the 10 m canopy threshold;
   was 3.0 / 6.4 / 17.9 years to 5 m): years until planted trees pass 10 m, assuming steady height growth
   (sycamore 7 × 10/11.6; sweetgum 7 × 10/5.5; oak 5 × 10/1.4). Also the delay before canopy recovers after
   invasive clearing (Jack, 2026-11-17). The oak value is a long linear extrapolation. Original derivation: Davis & Trettin (2006),
@@ -238,8 +242,11 @@ survival without protection, but its PDF could not be retrieved, so it is not us
   sweetgum 5.5 m at 7 years (→ 3.0 and 6.4 years to 5 m). Stanturf et al. (2009), *Forest Ecology and
   Management* 257:1803–1814, Mississippi bottomland: planted oak 1.4 m at 5 years (→ 17.9; a linear
   extrapolation from the slow first years, so probably too long).
-- **CANOPY_GROWTH_PLANTED = 18.24 / 24.26 / 46.17 %-points per year at full survival** (derivation by Claude;
-  NOT re-derived for the 10 m threshold: its calibration assumed gain starting at year 7, now 13 at mid):
+- **CANOPY_GROWTH_PLANTED = 16.31 / 58.89 / 58.89 %-points per year at full survival** (re-derived 2026-11-17;
+  Jack chose crown closure by year 20, when planted bottomland stands reach crown closure per USDA FS
+  stand-development work): rate = 100 / Σ(t = start..20) 0.93^t with start = year 6 (low delay) or 15 (best-guess
+  delay); the high delay (21.9 yr) gives no gain within 20 years, so high = mid. Applies to the cleared share only.
+  Superseded derivation (5 m threshold, gain from year 7), kept for the record:
   Vermont NRCS Specification Guide Sheet for Riparian Forest Buffer (391), 2009: buffers are "expected to
   reach crown closure at 10-20 years" when stocked with at least 200 tall trees per acre (a Maryland
   Piedmont monitoring study reports most buffers closed by year 15). The rate is calibrated so the model's

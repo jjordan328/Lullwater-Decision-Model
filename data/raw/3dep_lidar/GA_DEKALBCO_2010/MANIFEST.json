@@ -25,5 +25,50 @@
     "bytes": 5228546,
     "sha256": "c7cfb704513fd1629b3c40d094e460b90a64ed71f77fbb1fb3bd3d5c6a665556",
     "notes": ""
+  },
+  {
+    "file": "USGS_LPC_GA_DEKALBCO_2010_000932.laz",
+    "source": "USGS 3D Elevation Program lidar (public domain)",
+    "url": "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/legacy/GA_DEKALBCO_2010/LAZ/USGS_LPC_GA_DEKALBCO_2010_000932.laz",
+    "retrieved_utc": "2026-11-17T16:56:15Z",
+    "bytes": 3765942,
+    "sha256": "0606c43a302220e37f79a1ab51284957d59267998f1cc6113c9681d2966805e5",
+    "notes": ""
+  },
+  {
+    "file": "USGS_LPC_GA_DEKALBCO_2010_000933.laz",
+    "source": "USGS 3D Elevation Program lidar (public domain)",
+    "url": "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/legacy/GA_DEKALBCO_2010/LAZ/USGS_LPC_GA_DEKALBCO_2010_000933.laz",
+    "retrieved_utc": "2026-11-17T16:57:58Z",
+    "bytes": 3818134,
+    "sha256": "1c1b09af9f9ec830b0202ee9bc4a63af0584bfcd0cc5d867e4885ba5ac441e0e",
+    "notes": ""
+  },
+  {
+    "file": "USGS_LPC_GA_DEKALBCO_2010_000934.laz",
+    "source": "USGS 3D Elevation Program lidar (public domain)",
+    "url": "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/legacy/GA_DEKALBCO_2010/LAZ/USGS_LPC_GA_DEKALBCO_2010_000934.laz",
+    "retrieved_utc": "2026-11-17T16:59:45Z",
+    "bytes": 4130615,
+    "sha256": "e3e571d58d419dee1df652609a64946476a1756a4d47dc9e28c7741c151f7ff8",
+    "notes": ""
+  },
+  {
+    "file": "USGS_LPC_GA_DEKALBCO_2010_000961.laz",
+    "source": "USGS 3D Elevation Program lidar (public domain)",
+    "url": "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/legacy/GA_DEKALBCO_2010/LAZ/USGS_LPC_GA_DEKALBCO_2010_000961.laz",
+    "retrieved_utc": "2026-11-17T17:01:55Z",
+    "bytes": 7007591,
+    "sha256": "e0d1abf68ae9d7fd59196dbe3d0bc09103321f5df47e264ce6280234c2bb6725",
+    "notes": ""
+  },
+  {
+    "file": "USGS_LPC_GA_DEKALBCO_2010_000962.laz",
+    "source": "USGS 3D Elevation Program lidar (public domain)",
+    "url": "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/legacy/GA_DEKALBCO_2010/LAZ/USGS_LPC_GA_DEKALBCO_2010_000962.laz",
+    "retrieved_utc": "2026-11-17T17:09:11Z",
+    "bytes": 7969828,
+    "sha256": "1f6126616a04963371b1f3a348a68273f59e45512af103e58292cbf08f7df606",
+    "notes": ""
   }
 ]

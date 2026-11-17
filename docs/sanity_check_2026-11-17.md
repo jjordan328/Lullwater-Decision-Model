@@ -53,9 +53,14 @@ patch index. No erosion data exist to back-test the index.
 
 ## Not yet back-tested
 
-- **Canopy change from lidar 2010 → 2019.** The DeKalb County 2010 survey covers the preserve, but only 3 of its
-  12 tiles (all just south of the preserve) were downloaded; ~9 more tiles (~140 MB, USGS) are needed. The 2010
-  tiles carry no acquisition date (GPS week time), so leaf-off flight would need checking before comparing.
+- **Canopy change from lidar 2010 → 2019 (done in limited form, `scripts/backtest_lidar_2010.py`).** The 2010
+  DeKalb survey was flown leaf-off at low density (53% of 1 m cells have a return vs 84% in 2019), so canopy
+  cover cannot be compared. Coarse check instead: share of 5 m cells with any return ≥ 10 m, all 29 patches.
+  Land overall 90.2% (2010) → 94.7% (2019). Forest patches stable or rising; only P01 (−7.6) and P09 (turf, −18.7)
+  lost tall-tree cells. Open patches rose 15–39 points (oldfield, disturbed, wetland, turf with trees). Because
+  leaf-off data undercount trees, increases are inflated and only losses are reliable. Verdict: no sign of
+  widespread tall-tree loss 2010–2019, consistent with the widened forest rate; open-land canopy gain direction
+  confirmed. The last tile (000963) did not finish downloading (USGS stalled) and was not needed.
 - **Invasive spread rate.** No repeat survey of Lullwater invasives exists; Map 8 (2002) vs a new field survey
   would test `INV_SPREAD_RATE` directly.
 - **Erosion, costs, removal efficacy at Lullwater.** No local data.
@@ -63,3 +68,5 @@ patch index. No erosion data exist to back-test the index.
 ## Follow-up
 
 - 2026-11-17: item 8 acted on. Jack set `CANOPY_LOSS_PER_10PCT_INVASIVE` to 0 / 0.014 / 0.206 (satellite estimate as best guess, Oconee value as upper bound).
+- 2026-11-17: item 6 acted on. `CANOPY_BASE_CHANGE_FOREST` widened to −0.480 / −0.276 / +0.027 (pre-storm trend as the high end).
+- 2026-11-17: item 2 acted on. `PLANT_YEARS_TO_CANOPY` 6.0 / 14.6 / 21.9 (Frey et al. 2018 synthesis replaces the 35.7-yr oak extrapolation); `CANOPY_GROWTH_PLANTED` re-derived for 10 m (16.31 / 58.89 / 58.89, crown closure by year 20).
