@@ -14,6 +14,7 @@ from lullwater.compare import (COST_COLUMNS, METRIC_DIRECTION, METRIC_LABELS, PE
                                rank_by_metric, weighted_scores)
 from lullwater.interventions import BASELINE, Action, Scenario, patch_groups, starter_scenarios, validate_scenario
 from lullwater.params import load_parameters, placeholder_ids
+from lullwater.sensitivity import one_at_a_time, ranking_changes, tornado
 from lullwater.simulate import HORIZON_YEARS, MissingParameters, load_landscape, monte_carlo, summarize, summarize_costs
 
 st.set_page_config(page_title="Lullwater decision support", layout="wide")
@@ -117,6 +118,92 @@ def band_chart(summary: pd.DataFrame, metric: str) -> dict:
     }
 
 
+@st.cache_data(show_spinner=False)
+def run_sensitivity(keys: tuple, weights: tuple, rate: str) -> pd.DataFrame:
+    """One-at-a-time sensitivity of the weighted-score ranking for the given scenarios, weights and rate."""
+    return one_at_a_time(landscape(), [scenario_from_key(k) for k in keys], dict(weights), rate)
+
+
+def tornado_chart(table: pd.DataFrame, measure_label: str) -> dict:
+    """Vega-Lite tornado: bars from the base value to the value at each parameter's low and high."""
+    rows = [{"param_id": r.param_id, "setting": f"{setting} value", "value": getattr(r, f"at_{setting}"),
+             "base": r.base, "swing": r.swing} for r in table.itertuples() for setting in ("low", "high")]
+    order = list(table["param_id"])
+    return {
+        "data": {"values": rows}, "height": {"step": 30},
+        "layer": [
+            {"mark": {"type": "bar", "height": 16},
+             "encoding": {"y": {"field": "param_id", "type": "nominal", "sort": order, "title": None,
+                                "axis": {"labelLimit": 260}},
+                          "x": {"field": "value", "type": "quantitative", "title": measure_label,
+                                "scale": {"zero": False}},
+                          "x2": {"field": "base"},
+                          "color": {"field": "setting", "type": "nominal", "title": "Parameter at",
+                                    "scale": {"domain": ["low value", "high value"], "range": ["#4c78a8", "#e45756"]},
+                                    "legend": {"orient": "bottom"}},
+                          "tooltip": [{"field": "param_id", "title": "Parameter"}, {"field": "setting"},
+                                      {"field": "value", "format": ".4f"}, {"field": "base", "format": ".4f"}]}},
+            {"mark": {"type": "rule", "strokeDash": [4, 3]}, "encoding": {"x": {"aggregate": "mean", "field": "base"}}},
+        ],
+    }
+
+
+def show_sensitivity(keys: tuple, weights: dict[str, float], rate: str):
+    """Sensitivity tab: which parameters change the weighted-score ranking."""
+    st.markdown("Each uncertain parameter is set to its **low**, then its **high** value with every other parameter "
+                "at mid (one run per scenario, no random draws). Uses the weights from the *Weighted score* tab "
+                f"and the {rate} discount rate. Fixed parameters are not tested.")
+    if sum(weights.values()) == 0:
+        st.info("Set at least one weight above 0 in the Weighted score tab.")
+        return
+    if len(keys) < 3:
+        st.info("Compare at least two scenarios besides no action to see ranking changes.")
+        return
+    if not st.button(f"Run sensitivity analysis (about {0.03 * len(keys) * 30:.0f} s)"):
+        if "sensitivity" not in st.session_state or st.session_state.sensitivity[0] != (keys, weights, rate):
+            return
+    else:
+        with st.spinner("Running each parameter at low and high…"):
+            try:
+                oat = run_sensitivity(keys, tuple(sorted(weights.items())), rate)
+            except (MissingParameters, ValueError) as err:
+                st.error(str(err))
+                return
+        st.session_state.sensitivity = ((keys, weights, rate), oat)
+    oat = st.session_state.sensitivity[1]
+
+    by = st.radio("Rank scenarios by", ["Score per $10k", "Score (0–1)"], horizontal=True)
+    rank_column, measure = ("rank_per_10k", "score_per_10k") if by == "Score per $10k" else ("rank_score", "score")
+    changes = ranking_changes(oat, rank_column)
+    base_top = changes.attrs.get("base_top", "")
+    flips = changes[changes["top_changes"]] if not changes.empty else changes
+    st.markdown(f"With every parameter at mid, **{base_top}** ranks first.")
+    if flips.empty:
+        st.success("No single parameter, moved to its low or high value, changes which scenario ranks first.")
+    else:
+        st.warning("The top scenario changes when these parameters move to their low or high value: "
+                   + "; ".join(f"**{r.param_id}** (low → {r.top_at_low}; high → {r.top_at_high})"
+                               for r in flips.itertuples()))
+    moved = changes[changes["moved"] > 0] if not changes.empty else changes
+    if not moved.empty:
+        st.markdown("**Parameters that change the ranking** (number of scenarios whose rank changes)")
+        st.dataframe(moved[["param_id", "top_at_low", "moved_at_low", "top_at_high", "moved_at_high"]].rename(columns={
+            "param_id": "Parameter", "top_at_low": "Top at low", "moved_at_low": "Ranks changed at low",
+            "top_at_high": "Top at high", "moved_at_high": "Ranks changed at high"}), width="stretch", hide_index=True)
+
+    scenarios = list(oat.loc[oat["param_id"] == "(all at mid)", "scenario"])
+    scenario = st.selectbox("Tornado chart for", scenarios,
+                            index=scenarios.index(base_top) if base_top in scenarios else 0)
+    table = tornado(oat, scenario, measure)
+    shown = table[table["swing"] > 0].head(15)
+    if shown.empty:
+        st.info("No parameter changes this scenario's result.")
+    else:
+        st.vega_lite_chart(tornado_chart(shown, by), width="stretch")
+        st.caption(f"Dashed line = value with every parameter at mid. Showing the {len(shown)} parameters with the "
+                   f"largest swing; {int((table['swing'] == 0).sum())} others have no effect on this scenario.")
+
+
 def init_state():
     """Load the starter scenarios and an empty draft on first visit."""
     if "scenarios" not in st.session_state:
@@ -194,7 +281,7 @@ def scenario_list():
                 st.rerun()
 
 
-def show_results(results: dict, messages: list[str]):
+def show_results(results: dict, messages: list[str], keys: tuple):
     """Tabs with trajectories, costs, benefit per dollar, weighted score, and parameter warnings."""
     for message in messages:
         st.warning(message)
@@ -202,7 +289,7 @@ def show_results(results: dict, messages: list[str]):
     summary = summarize(results)
     costs = summarize_costs(results)
     table = benefit_table(results, BASELINE.name, rate)
-    tabs = st.tabs(["Trajectories", "Costs", "Benefit per dollar", "Weighted score", "Parameters"])
+    tabs = st.tabs(["Trajectories", "Costs", "Benefit per dollar", "Weighted score", "Sensitivity", "Parameters"])
 
     with tabs[0]:
         metric = st.selectbox("Metric", list(METRIC_LABELS), format_func=METRIC_LABELS.get)
@@ -255,6 +342,9 @@ def show_results(results: dict, messages: list[str]):
                                             "Score per $10k": "{:.4f}"}, na_rep="—"), width="stretch", hide_index=True)
 
     with tabs[4]:
+        show_sensitivity(keys, weights, rate)
+
+    with tabs[5]:
         params = load_parameters()
         placeholders = set(placeholder_ids(params))
         st.markdown(f"{len(params)} parameters; {len(placeholders)} still placeholders: "
@@ -282,7 +372,7 @@ def main():
         keys = tuple(scenario_key(st.session_state.scenarios[n]) for n in [BASELINE.name] + chosen)
         with st.spinner("Running Monte Carlo…"):
             try:
-                st.session_state.results = run(keys, int(n_runs), int(seed))
+                st.session_state.results = (*run(keys, int(n_runs), int(seed)), keys)
             except (MissingParameters, ValueError) as err:
                 st.session_state.results = None
                 st.error(str(err))
