@@ -30,11 +30,11 @@ NON_LAND_HABITATS = {"open_water"}
 
 DISCOUNT_RATE_IDS = ("DISCOUNT_RATE_3", "DISCOUNT_RATE_7")
 
-CORE_PARAMETERS = ["INV_GROWTH_RATE", "INV_MAX_COVER", "CANOPY_BASE_CHANGE_FOREST", "CANOPY_BASE_CHANGE_OPEN",
+CORE_PARAMETERS = ["INV_SPREAD_RATE", "INV_SPREAD_RATE_UPLAND", "INV_MAX_COVER", "CANOPY_BASE_CHANGE_FOREST", "CANOPY_BASE_CHANGE_OPEN",
                    "CANOPY_LOSS_PER_10PCT_INVASIVE",
                    "TRAIL_CORRIDOR_WIDTH", "RUSLE_C_BARE_TRAIL", "CONNECT_CANOPY_THRESHOLD", *DISCOUNT_RATE_IDS]
 INTERVENTION_PARAMETERS = {
-    "I1": ["REMOVAL_EFFICACY", "RUSLE_C_AFTER_REMOVAL", "COST_REMOVAL_INITIAL", "COST_REMOVAL_FOLLOWUP",
+    "I1": ["INV_GROWTH_RATE", "REMOVAL_EFFICACY", "RUSLE_C_AFTER_REMOVAL", "COST_REMOVAL_INITIAL", "COST_REMOVAL_FOLLOWUP",
            "LABOR_REMOVAL_INITIAL"],
     "I2": ["PLANT_DENSITY", "PLANT_SURVIVAL_Y1", "PLANT_SURVIVAL_ANNUAL", "PLANT_YEARS_TO_CANOPY",
            "CANOPY_GROWTH_PLANTED", "COST_PLANTING_PER_PLANT", "COST_PLANTING_MAINT"],
@@ -161,6 +161,9 @@ def run_scenario(landscape: Landscape, scenario: Scenario, p: dict[str, float],
     # patch with no action does not lose invasives (and gain canopy) just by falling to the ceiling.
     invasive = np.minimum(invasive, p["INV_MAX_COVER"])
     invasive_start = invasive.copy()
+    # Jack (2026-11-17): invasives are only simulated in patches where they were mapped at the start.
+    mapped_at_start = invasive_start > 0
+    habitats = patches["habitat_type"].to_numpy()
     canopy = patches["canopy_cover_pct"].to_numpy(float).copy()
     is_forest = patches["habitat_type"].isin(FOREST_HABITATS).to_numpy()
     base_change = np.where(is_forest, p["CANOPY_BASE_CHANGE_FOREST"], p["CANOPY_BASE_CHANGE_OPEN"])
@@ -181,15 +184,16 @@ def run_scenario(landscape: Landscape, scenario: Scenario, p: dict[str, float],
             corridor_cache[key] = trail_corridor_share(landscape, open_trails, p["TRAIL_CORRIDOR_WIDTH"])
         return corridor_cache[key]
 
-    def raw_erosion(removed_now: np.ndarray) -> np.ndarray:
-        c = np.where(removed_now, p.get("RUSLE_C_AFTER_REMOVAL", np.nan), c_habitat)
+    def raw_erosion(exposed: np.ndarray) -> np.ndarray:
+        c = np.array([tr.removal_year_cover_factor(c_habitat[i], p["RUSLE_C_AFTER_REMOVAL"], exposed[i])
+                      if exposed[i] > 0 else c_habitat[i] for i in range(n)])
         share = corridor()
         raw = np.array([tr.erosion_raw(k[i], ls[i], c[i], tr.trail_multiplier(share[i], tr.bare_trail_erosion_mult(p["RUSLE_C_BARE_TRAIL"], c[i])),
                                        tr.bank_multiplier(stabilized[i], p.get("BANK_EROSION_REDUCTION", 0.0)))
                         for i in range(n)])
         return np.where(eroding, raw, np.nan)
 
-    baseline_max = float(np.nanmax(raw_erosion(np.zeros(n, bool)))) if eroding.any() else 0.0
+    baseline_max = float(np.nanmax(raw_erosion(np.zeros(n)))) if eroding.any() else 0.0
     creek_patches = creek > 0
     trail_lengths = landscape.trails["length_m"].to_numpy(float)
 
@@ -198,8 +202,8 @@ def run_scenario(landscape: Landscape, scenario: Scenario, p: dict[str, float],
     cost_by_year = np.zeros(horizon + 1)
     volunteer_hours = 0.0
 
-    def record(year: int, removed_now: np.ndarray) -> None:
-        erosion = np.array([tr.erosion_index(r, baseline_max) for r in raw_erosion(removed_now)])
+    def record(year: int, exposed: np.ndarray) -> None:
+        erosion = np.array([tr.erosion_index(r, baseline_max) for r in raw_erosion(exposed)])
         per_patch["invasive_pct"][year] = np.where(land, invasive, np.nan)
         per_patch["canopy_pct"][year] = canopy
         per_patch["erosion_index"][year] = erosion
@@ -210,9 +214,9 @@ def run_scenario(landscape: Landscape, scenario: Scenario, p: dict[str, float],
             list(creek[creek_patches]), list(canopy[creek_patches]), p["CONNECT_CANOPY_THRESHOLD"])
         metrics["open_trail_m"][year] = tr.open_trail_length(list(trail_lengths), list(open_trails))
 
-    record(0, np.zeros(n, bool))
+    record(0, np.zeros(n))
     for year in range(1, horizon + 1):
-        removed_now = np.zeros(n, bool)
+        exposed = np.zeros(n)  # share of each patch with soil exposed by removal this year
         cost = 0.0
         for action in scenario.actions:
             if year not in action.years:
@@ -222,8 +226,9 @@ def run_scenario(landscape: Landscape, scenario: Scenario, p: dict[str, float],
                 for i in idx:
                     if not land[i]:
                         continue
+                    before = invasive[i]
                     invasive[i] = tr.invasive_removal(invasive[i], p["REMOVAL_EFFICACY"])
-                    removed_now[i] = True
+                    exposed[i] = min(1.0, exposed[i] + (before - invasive[i]) / 100)
                     if removal_count[i] == 0:
                         cost += p["COST_REMOVAL_INITIAL"] * acres[i]
                         volunteer_hours += p["LABOR_REMOVAL_INITIAL"] * acres[i]
@@ -262,10 +267,12 @@ def run_scenario(landscape: Landscape, scenario: Scenario, p: dict[str, float],
                 canopy[i], invasive[i], base_change[i], p["CANOPY_LOSS_PER_10PCT_INVASIVE"], invasive_start[i]) + gain)
         canopy = new_canopy
         for i in np.flatnonzero(land):
-            invasive[i] = tr.invasive_spread(invasive[i], p["INV_GROWTH_RATE"], p["INV_MAX_COVER"])
+            rate = tr.invasive_rate(habitats[i], mapped_at_start[i], removal_count[i] > 0, p["INV_SPREAD_RATE"],
+                                    p["INV_SPREAD_RATE_UPLAND"], p.get("INV_GROWTH_RATE", np.nan))
+            invasive[i] = tr.invasive_spread(invasive[i], rate, p["INV_MAX_COVER"])
 
         cost_by_year[year] = cost
-        record(year, removed_now)
+        record(year, exposed)
 
     years = np.arange(horizon + 1)
     costs = {"cost_undiscounted": float(cost_by_year.sum())}

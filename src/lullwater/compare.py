@@ -99,10 +99,13 @@ def weighted_scores(table: pd.DataFrame, weights: dict[str, float], baseline: st
     return out.sort_values("score", ascending=False).reset_index()
 
 
-def overlapping_groups(summary: pd.DataFrame, metric: str, tolerance: float = 1e-6) -> list[list[str]]:
-    """Groups of scenarios whose median lines for a metric are identical (each group has 2+ scenarios)."""
+def overlapping_groups(summary: pd.DataFrame, metric: str, share_of_range: float = 0.005) -> list[list[str]]:
+    """Groups of scenarios whose median lines for a metric are indistinguishable on a chart: every year within
+    share_of_range (0.5%) of the chart's value range, or identical if the range is zero. Groups have 2+ scenarios."""
     sub = summary[summary["metric"] == metric]
     lines = {name: g.sort_values("year")["median"].to_numpy() for name, g in sub.groupby("scenario", sort=False)}
+    span = float(sub["median"].max() - sub["median"].min()) if len(sub) else 0.0
+    tolerance = max(share_of_range * span, 1e-9)
     groups: list[list[str]] = []
     for name, line in lines.items():
         for group in groups:

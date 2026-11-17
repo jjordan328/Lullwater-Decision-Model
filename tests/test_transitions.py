@@ -147,3 +147,20 @@ def test_trail_corridor_gives_bare_soil_c_on_its_share():
     c_patch, c_bare, share = 0.001, 0.4, 0.1
     effective = c_patch * trail_multiplier(share, bare_trail_erosion_mult(c_bare, c_patch))
     assert effective == pytest.approx(0.9 * c_patch + 0.1 * c_bare)
+
+
+def test_invasive_rate_by_habitat_and_history():
+    from lullwater.transitions import invasive_rate
+    args = dict(spread_rate=0.03, upland_spread_rate=0.024, regrowth_rate=0.32)
+    assert invasive_rate("floodplain_forest", True, False, **args) == 0.03
+    assert invasive_rate("oak_hardwood", True, False, **args) == 0.024
+    assert invasive_rate("oak_hardwood", True, True, **args) == 0.32
+    assert invasive_rate("turf", True, True, **args) == 0.0
+    assert invasive_rate("floodplain_forest", False, False, **args) == 0.0
+
+
+def test_removal_year_cover_factor_blends_by_share_exposed():
+    from lullwater.transitions import removal_year_cover_factor
+    assert removal_year_cover_factor(0.001, 0.01, 0.0) == 0.001
+    assert removal_year_cover_factor(0.001, 0.01, 1.0) == 0.01
+    assert removal_year_cover_factor(0.001, 0.01, 0.5) == pytest.approx(0.0055)

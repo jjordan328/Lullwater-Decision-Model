@@ -8,10 +8,24 @@ Notation: `I` = invasive cover (% of patch), `C` = native canopy cover (% of pat
 
 ## M1 Invasive cover
 
-**Spread (every year, every patch):** invasive cover grows fastest at middle values and
+**Spread (every year):** invasive cover grows fastest at middle values and
 levels off as the patch fills up (logistic growth).
 
-    I[t+1] = I[t] + INV_GROWTH_RATE × I[t] × (1 − I[t] / INV_MAX_COVER)
+    I[t+1] = I[t] + r × I[t] × (1 − I[t] / INV_MAX_COVER)
+
+The rate r depends on the patch (Jack, 2026-11-17; `invasive_rate` in transitions.py):
+
+| Patch | r |
+|---|---|
+| No invasives mapped at the start (Map 8 = 0%) | 0 — invasives are only simulated where they were mapped |
+| Mowed turf (`turf`) | 0 — cover stays at the mapped value |
+| Cleared at least once (I1) | `INV_GROWTH_RATE` (0.23/0.32/0.41): regrowth from seedbank and neighbours, measured on cleared plots |
+| Untreated upland forest (oak, oak-beech, mixed) | `INV_SPREAD_RATE_UPLAND` (0.019/0.024/0.028): Jack's estimate, 20% below the floodplain rate |
+| Other untreated land | `INV_SPREAD_RATE` (0.024/0.030/0.035): spread of invaded extent, Ward 2002 |
+
+The earlier version used the cleared-plot regrowth rate everywhere, which took nearly every patch, including
+mowed lawn, to the 62% ceiling within 20 years, and was inconsistent with Map 8: at r = 0.32 a patch mapped
+at 10% in 2002 would already be near 62% today; at r = 0.03 it would be near 17%.
 
 **Removal (I1, in each treatment year):** a treatment removes a fixed fraction of the cover present.
 
@@ -64,8 +78,9 @@ rescaled to 0–1 across all patches in the baseline (no-action) year 0.
 - `LS` (slope length and steepness): RUSLE slope steepness S from the 1 m DEM, with a fixed slope
   length equal to the RUSLE unit plot (72.6 ft), so L = 1 (Jack, 2026-11-15). Stored per patch as `ls_factor`.
   `K` is stored as `k_factor`. Candler Lake Island (P14) has no K (SSURGO maps it as Water).
-- `Cfactor` (cover): by habitat, `RUSLE_C_*` rows; in the year after invasive removal,
-  `RUSLE_C_AFTER_REMOVAL` (bare soil is temporarily exposed).
+- `Cfactor` (cover): by habitat, `RUSLE_C_*` rows. In a removal year, the share of the patch cleared
+  (invasive cover removed ÷ 100) has C = `RUSLE_C_AFTER_REMOVAL` (bare soil temporarily exposed) and the rest
+  keeps its habitat C (Jack, 2026-11-17). A follow-up that removes little cover therefore exposes little soil.
 - Trails: the part of a patch within `TRAIL_CORRIDOR_WIDTH` of an open trail is treated as bare soil,
   C = `RUSLE_C_BARE_TRAIL` (Jack, 2026-11-16). As a multiplier on the patch: 1 + share × (C_bare / C_patch − 1),
   so the effect is largest under forest. Closing a trail (I4) removes it.

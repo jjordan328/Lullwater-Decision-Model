@@ -15,7 +15,7 @@ from lullwater.simulate import (M2_PER_ACRE, Landscape, MissingParameters, check
                                 monte_carlo, run_scenario, sample_parameters, summarize, summarize_costs)
 
 TEST_PARAMS = {
-    "INV_GROWTH_RATE": 0.3, "INV_MAX_COVER": 60.0, "INV_INIT_COVER_DEFAULT": 20.0,
+    "INV_GROWTH_RATE": 0.3, "INV_SPREAD_RATE": 0.3, "INV_SPREAD_RATE_UPLAND": 0.3, "INV_MAX_COVER": 60.0, "INV_INIT_COVER_DEFAULT": 20.0,
     "CANOPY_BASE_CHANGE_FOREST": 0.0, "CANOPY_BASE_CHANGE_OPEN": 0.0, "CANOPY_LOSS_PER_10PCT_INVASIVE": 0.0,
     "TRAIL_CORRIDOR_WIDTH": 2.0, "RUSLE_C_BARE_TRAIL": 0.4, "CONNECT_CANOPY_THRESHOLD": 70.0,
     "DISCOUNT_RATE_3": 0.03, "DISCOUNT_RATE_7": 0.07,
@@ -139,7 +139,8 @@ def test_planting_adds_canopy_only_after_establishment():
 
 
 def test_baseline_canopy_follows_base_rate_while_invasives_stay_at_start():
-    params = {**TEST_PARAMS, "INV_GROWTH_RATE": 0.0, "CANOPY_BASE_CHANGE_FOREST": -0.5,
+    params = {**TEST_PARAMS, "INV_GROWTH_RATE": 0.0, "INV_SPREAD_RATE": 0.0, "INV_SPREAD_RATE_UPLAND": 0.0,
+              "CANOPY_BASE_CHANGE_FOREST": -0.5,
               "CANOPY_LOSS_PER_10PCT_INVASIVE": 1.0}
     out = run_scenario(make_landscape(), BASELINE, params, horizon=4)
     assert out["per_patch"]["canopy_pct"][4, 0] == pytest.approx(90.0 - 4 * 0.5)
@@ -160,7 +161,7 @@ def test_connectivity_counts_creek_patches_above_threshold():
 def make_table(values: dict, blank=(), placeholders=()) -> pd.DataFrame:
     rows = []
     for pid, v in values.items():
-        lo, mid, hi = (np.nan,) * 3 if pid in blank else (v * 0.5, v, v * 1.5) if pid.startswith("INV_G") else (v,) * 3
+        lo, mid, hi = (np.nan,) * 3 if pid in blank else (v * 0.5, v, v * 1.5) if pid.startswith(("INV_G", "INV_S")) else (v,) * 3
         rows.append({"param_id": pid, "low": lo, "mid": mid, "high": hi,
                      "source_type": "placeholder" if pid in placeholders else "literature"})
     return pd.DataFrame(rows)
@@ -236,3 +237,33 @@ def test_patch_groups_leave_out_water_and_follow_rules():
 def test_every_starter_scenario_has_a_description():
     from lullwater.interventions import starter_scenarios
     assert all(s.description for s in starter_scenarios(make_landscape().patches, {"P02"}))
+
+
+def test_invasives_only_spread_where_mapped_and_not_on_turf():
+    land = make_landscape()
+    land.patches.loc[0, "invasive_cover_pct"] = 0.0     # oak patch: nothing mapped -> stays 0
+    land.patches.loc[1, "invasive_cover_pct"] = 10.0    # turf: mowed -> stays at mapped value
+    out = run_scenario(land, BASELINE, TEST_PARAMS, horizon=5)
+    assert (out["per_patch"]["invasive_pct"][:, 0] == 0).all()
+    assert (out["per_patch"]["invasive_pct"][:, 1] == 10).all()
+
+
+def test_cleared_patch_regrows_at_regrowth_rate_and_untreated_upland_at_upland_rate():
+    land = make_landscape()
+    land.patches.loc[0, "invasive_cover_pct"] = 20.0    # oak = upland forest
+    params = {**TEST_PARAMS, "INV_SPREAD_RATE_UPLAND": 0.1, "INV_GROWTH_RATE": 0.5, "REMOVAL_EFFICACY": 0.5}
+    untreated = run_scenario(land, BASELINE, params, horizon=1)["per_patch"]["invasive_pct"][1, 0]
+    assert untreated == pytest.approx(20 + 0.1 * 20 * (1 - 20 / 60))
+    cleared = run_scenario(land, Scenario("c", [Action("I1", (1,), patch_ids=("P01",))]), params, horizon=2)
+    after = cleared["per_patch"]["invasive_pct"][1, 0]   # 10 after removal, then one year of regrowth
+    assert after == pytest.approx(10 + 0.5 * 10 * (1 - 10 / 60))
+
+
+def test_follow_up_on_almost_clear_patch_barely_raises_erosion():
+    land = make_landscape()
+    land.patches.loc[0, "invasive_cover_pct"] = 50.0
+    params = {**TEST_PARAMS, "INV_GROWTH_RATE": 0.0, "REMOVAL_EFFICACY": 0.99, "TRAIL_CORRIDOR_WIDTH": 0.0}
+    out = run_scenario(land, Scenario("c", [Action("I1", (1, 3), patch_ids=("P01",))]), params, horizon=3)
+    e = out["per_patch"]["erosion_index"][:, 0]
+    assert e[1] > e[0] * 2                       # first clearing exposes about half the patch
+    assert e[3] < e[0] * 1.05                    # follow-up removes ~0.5% cover: almost no exposure

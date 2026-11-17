@@ -67,3 +67,9 @@ def test_best_by_metric_separates_most_benefit_from_best_value():
     assert best.loc["invasive_pct", "most_benefit"] == "B"   # 20 points
     assert best.loc["invasive_pct", "best_value"] == "A"     # 10 per $10k vs 5
     assert pd.isna(best.loc["canopy_pct", "most_benefit"])   # nobody changes canopy
+
+
+def test_nearly_identical_lines_are_grouped_but_distinct_ones_are_not():
+    summary = pd.DataFrame({"scenario": ["a"] * 3 + ["b"] * 3 + ["c"] * 3, "metric": "m", "year": [0, 1, 2] * 3,
+                            "median": [0, 50, 100, 0, 50.1, 100, 0, 60, 100]})
+    assert overlapping_groups(summary, "m") == [["a", "b"]]   # 0.1 apart on a 0-100 chart; c is 10 apart

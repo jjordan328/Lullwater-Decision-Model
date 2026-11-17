@@ -153,7 +153,12 @@ def patch_map(highlight: set[str]) -> dict:
     }
 
 
-def band_chart(summary: pd.DataFrame, metric: str, groups: list[list[str]]) -> tuple[dict, dict[str, str]]:
+AXIS_FORMAT = {"invasive_pct": ".0f", "canopy_pct": ".0f", "erosion_index": ".3f", "connectivity": ".2f",
+               "open_trail_m": ",.0f"}
+
+
+def band_chart(summary: pd.DataFrame, metric: str, groups: list[list[str]],
+               show_bands: bool = True) -> tuple[dict, dict[str, str]]:
     """Median line and likely range (5th-95th percentile band) per plan; plans with identical results share a line."""
     data = summary[summary["metric"] == metric].copy()
     for group in groups:
@@ -169,9 +174,10 @@ def band_chart(summary: pd.DataFrame, metric: str, groups: list[list[str]]) -> t
     return {
         "data": {"values": data.to_dict("records")},
         "layer": [
-            {"mark": {"type": "area", "opacity": 0.12},
+            {"mark": {"type": "area", "opacity": 0.12 if show_bands else 0},
              "encoding": {"x": {"field": "year", "type": "quantitative", "title": "Years from now"},
-                          "y": {"field": "p5", "type": "quantitative", "title": y_title, "scale": {"zero": False}},
+                          "y": {"field": "p5", "type": "quantitative", "title": y_title, "scale": {"zero": False},
+                                "axis": {"format": AXIS_FORMAT[metric]}},
                           "y2": {"field": "p95"}, "color": {**color, "legend": None}}},
             {"mark": {"type": "line", "strokeWidth": 2.5},
              "encoding": {"x": {"field": "year", "type": "quantitative"}, "y": {"field": "median", "type": "quantitative"},
@@ -382,15 +388,25 @@ def over_time(summary: pd.DataFrame):
     metric = st.selectbox("Show", list(METRIC_LABELS), format_func=METRIC_LABELS.get)
     st.caption(METRIC_HELP[metric])
     groups = overlapping_groups(summary, metric)
-    spec, colors = band_chart(summary, metric, groups)
+    plans = summary["scenario"].nunique()
+    if len(groups) == 1 and len(groups[0]) == plans:
+        value = summary.loc[summary["metric"] == metric, "median"].iloc[0]
+        why = {"open_trail_m": " No plan closes trails yet: trail closure can't be modelled until it has cost data.",
+               "connectivity": " Every creek-side area keeps at least 60% tree canopy in every plan, so the share "
+                               "never changes. (This measure only changes when an area crosses the 60% line.)"}
+        st.info(f"No plan changes this measure: it stays at {value:{AXIS_FORMAT[metric]}} "
+                f"({METRIC_UNITS[metric]}) for all {HORIZON_YEARS} years in every plan.{why.get(metric, '')}")
+        return
+    show_bands = st.checkbox("Show likely ranges (shaded)", value=True)
+    spec, colors = band_chart(summary, metric, groups, show_bands)
     st.markdown("<br>".join(
         f"<span style='color:{c}; font-size:1.3em'>━</span>&nbsp;{name}" for name, c in colors.items()),
         unsafe_allow_html=True)
     st.vega_lite_chart(spec, width="stretch", height=420)
     notes = ["Lines show the most likely result; shaded bands show the likely range (90% of model runs fall inside)."]
     if groups:
-        notes.append("Plans joined with = give exactly the same result for this measure, so they share one line "
-                     "(e.g. bank repair doesn't change invasive cover).")
+        notes.append("Plans joined with = give the same (or practically the same) result for this measure, so "
+                     "they share one line — e.g. bank repair doesn't change invasive cover.")
     st.caption(" ".join(notes))
     final = summary[summary["year"] == HORIZON_YEARS].pivot(index="scenario", columns="metric", values="median")
     final = final[list(METRIC_LABELS)].rename(columns={m: f"{METRIC_LABELS[m]} ({METRIC_UNITS[m]})" for m in METRIC_LABELS})

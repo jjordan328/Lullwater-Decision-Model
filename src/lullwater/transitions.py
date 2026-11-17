@@ -23,6 +23,28 @@ def invasive_removal(cover: float, efficacy: float) -> float:
     return clamp_percent(cover * (1 - efficacy))
 
 
+# Which growth rate applies where (Jack, 2026-11-17).
+MOWED_HABITATS = {"turf"}                                                # mowing stops invasives spreading
+UPLAND_FOREST_HABITATS = {"oak_hardwood", "oak_beech_hardwood", "mixed_forest"}
+
+
+def invasive_rate(habitat: str, mapped_at_start: bool, cleared: bool, spread_rate: float,
+                  upland_spread_rate: float, regrowth_rate: float) -> float:
+    """Growth rate for one patch: 0 where invasives were not mapped at the start or on mowed turf;
+    the regrowth rate once a patch has been cleared; otherwise the upland or general spread rate."""
+    if not mapped_at_start or habitat in MOWED_HABITATS:
+        return 0.0
+    if cleared:
+        return regrowth_rate
+    return upland_spread_rate if habitat in UPLAND_FOREST_HABITATS else spread_rate
+
+
+def removal_year_cover_factor(c_cover: float, c_after_removal: float, share_exposed: float) -> float:
+    """RUSLE C in a removal year: the share of the patch cleared of invasives (cover removed / 100) has
+    exposed-soil C; the rest keeps its normal C (Jack, 2026-11-17)."""
+    return c_cover * (1 - share_exposed) + c_after_removal * share_exposed
+
+
 # M2 Native canopy cover
 
 def canopy_background_change(canopy: float, invasive: float, base_change: float,

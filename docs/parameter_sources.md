@@ -61,6 +61,38 @@ They describe regrowth inside 2 ha cleared plots bordered by dense privet (a see
 resembles a Lullwater patch next to untreated ground. They measure seedling-layer cover, not total
 cover. Privet only.
 
+## INV_SPREAD_RATE (logistic r, per year, untreated patches)
+
+Ward (2002, *Southeastern Geographer* 42(1):29–48) mapped privet-invaded extent on 1,327 ha of the Upper
+Oconee River floodplain from historical aerial photographs: 51% invaded in 1951, 59% in 1999 (abstract; the
+same figures are cited by Hanula, Horn & Taylor 2009). This is spread of invaded **area**, the same kind of
+measure as the Map 8 starting values. Logistic r over t = 48 years with K = 62 (`INV_MAX_COVER` mid):
+
+| | Value | Basis |
+|---|---|---|
+| low | 0.024 | 51.5% → 58.5% (rounding of reported values) |
+| mid | 0.030 | 51% → 59% |
+| high | 0.035 | 50.5% → 59.5% |
+
+With K = 62.3, r = 0.029; the result is sensitive to K because 59% is close to the ceiling. Only the abstract
+was available (Project MUSE blocked automated access), so the rate is derived from the two reported extents,
+not from Ward's own dispersal-rate figures. Floodplain; used for all untreated land except upland forest and turf.
+Derivation by Claude (2026-11-17).
+
+## INV_SPREAD_RATE_UPLAND (logistic r, per year, untreated upland forest)
+
+0.019 / 0.024 / 0.028 = `INV_SPREAD_RATE` × 0.8. Jack's expert estimate (2026-11-17): upland spread is
+"slightly less" than floodplain, 20% less. No published upland rate was found. Supporting context: privet prefers
+low, wet sites but invades uplands (USDA APHIS weed risk assessment; Wang, Grant et al. 2012 FIA determinants:
+invasion more likely within 300 m of water); Merriam & Feil (2002, *Biological Invasions* 4:369–373) report
+privet advancing ~30 m under the canopy of a western North Carolina mixed hardwood forest over 20 years, but
+give no cover rate. No rate was found for English ivy.
+
+## INV_GROWTH_RATE: now regrowth after clearing only
+
+Since 2026-11-17 this rate applies only to patches that have been cleared (I1). It was measured on cleared
+plots next to dense privet, which is what it describes.
+
 ## REMOVAL_EFFICACY (fraction of invasive cover removed by one treatment)
 
 Applies to the full treatment tested by Hanula et al. 2009: mechanical removal (hand-felling or
