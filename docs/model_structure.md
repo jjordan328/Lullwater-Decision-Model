@@ -75,8 +75,9 @@ clamped to 0–100%.
 
 `PLANT_DENSITY` and costs per plant set the cost of planting.
 
-Planting covers only the ground cleared of invasives (Jack, 2026-11-17): the cleared share of a patch is the
-invasive cover removed at its first clearing ÷ 100 (e.g. P11, 62% cover → 0.61). The whole-patch gain above
+Planting covers only the ground cleared of invasives that has no tall canopy overhead (Jack, 2026-11-17): the
+plantable share of a patch = invasive cover removed at its first clearing ÷ 100 × (1 − canopy ÷ 100) at that time,
+assuming invasives are spread evenly under and between trees (e.g. P11: 0.61 × 0.27 ≈ 0.17). The whole-patch gain above
 is multiplied by that share, plantings can add at most share × 100 points in total, and plant and upkeep costs
 are charged on that share of the patch's acres. A plan that plants an area not cleared in the same or an
 earlier year is rejected. Clearing is applied before planting within a year.

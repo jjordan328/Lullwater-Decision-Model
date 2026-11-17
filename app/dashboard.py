@@ -13,6 +13,9 @@ from lullwater.compare import (BENEFIT_WORDS, COST_COLUMNS, METRIC_HELP, METRIC_
                                benefit_table, best_by_metric, overlapping_groups, rank_by_metric, weighted_scores)
 from lullwater.interventions import (BASELINE, INTERVENTION_HELP, INTERVENTION_LABELS, Action, Scenario, patch_groups,
                                      starter_scenarios, validate_scenario)
+from lullwater.assumption_sets import (BASELINE_NAME, apply_set, check_overrides, delete_set, list_sets, load_set,
+                                       save_set)
+from lullwater.goals import canopy_change, forest_acres, forest_cleared, load_goals, turf_acres
 from lullwater.params import load_parameters, placeholder_ids
 from lullwater.sensitivity import one_at_a_time, ranking_changes, tornado
 from lullwater.simulate import HORIZON_YEARS, MissingParameters, load_landscape, monte_carlo, summarize, summarize_costs
@@ -106,19 +109,26 @@ def scenario_from_key(key: tuple) -> Scenario:
     return Scenario(name, [Action(i, years, patch_ids, trail_ids) for i, years, patch_ids, trail_ids in actions])
 
 
+def table_with(overrides: tuple) -> pd.DataFrame:
+    """The sourced parameter table with changed values swapped in (overrides = ((param_id, (low, mid, high)), ...))."""
+    return apply_set(load_parameters(), {pid: list(v) for pid, v in overrides}, "dashboard edits")
+
+
 @st.cache_data(show_spinner=False)
-def run(keys: tuple, n_runs: int, seed: int) -> tuple[dict, list[str]]:
-    """Monte Carlo for the given plans; returns results and any placeholder warnings."""
+def run(keys: tuple, n_runs: int, seed: int, overrides: tuple = ()) -> tuple[dict, list[str]]:
+    """Monte Carlo for the given plans and assumptions; returns results and any placeholder warnings."""
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        results = monte_carlo(landscape(), [scenario_from_key(k) for k in keys], n_runs=n_runs, seed=seed)
+        results = monte_carlo(landscape(), [scenario_from_key(k) for k in keys], table=table_with(overrides),
+                              n_runs=n_runs, seed=seed)
     return results, [str(w.message) for w in caught]
 
 
 @st.cache_data(show_spinner=False)
-def run_sensitivity(keys: tuple, weights: tuple, rate: str) -> pd.DataFrame:
-    """One-at-a-time sensitivity of the overall ranking for the given plans, weights and rate."""
-    return one_at_a_time(landscape(), [scenario_from_key(k) for k in keys], dict(weights), rate)
+def run_sensitivity(keys: tuple, weights: tuple, rate: str, overrides: tuple = ()) -> pd.DataFrame:
+    """One-at-a-time sensitivity of the overall ranking for the given plans, weights, rate and assumptions."""
+    return one_at_a_time(landscape(), [scenario_from_key(k) for k in keys], dict(weights), rate,
+                         table=table_with(overrides))
 
 
 # ---------- charts ----------
@@ -303,9 +313,82 @@ def plan_picker() -> list[str]:
     return chosen
 
 
-def run_section(chosen: list[str]):
-    """Step 2: run button with advanced settings."""
-    st.subheader("2. Run the model")
+def same(a, b) -> bool:
+    """Equal numbers, or both missing."""
+    return (pd.isna(a) and pd.isna(b)) or (not pd.isna(a) and not pd.isna(b) and abs(float(a) - float(b)) < 1e-12)
+
+
+def assumptions_section() -> tuple[str, tuple]:
+    """Step 2: choose a saved assumption set, view and adjust inputs, save changes as a named set.
+    Returns a label for the assumptions in use and the changed values."""
+    st.subheader("2. Check the model's assumptions")
+    st.caption("Every model input has a low, best-guess and high value from a cited source (data/parameters.csv). "
+               "You can try other values here and save them as a named set; the sourced table itself never changes.")
+    if "aset_pending" in st.session_state:
+        st.session_state.aset = st.session_state.pop("aset_pending")
+    sets = [BASELINE_NAME] + list_sets()
+    if st.session_state.get("aset") not in sets:
+        st.session_state.aset = BASELINE_NAME
+    choice = st.selectbox("Assumption set to use", sets, key="aset")
+    base = load_parameters()
+    saved = {} if choice == BASELINE_NAME else load_set(choice)["overrides"]
+    if saved:
+        info = load_set(choice)
+        st.caption(f"Saved {info['saved']}. {info.get('note') or ''} Changes {len(saved)} input(s) from the sourced values.")
+    current = apply_set(base, saved, choice) if saved else base
+    names = parameter_names()
+    with st.expander("View and adjust assumptions", expanded=False):
+        view = pd.DataFrame({"Input": current["param_id"].map(names), "Low": current["low"].astype(float),
+                             "Best guess": current["mid"].astype(float), "High": current["high"].astype(float),
+                             "Source type": current["source_type"], "Code": current["param_id"]})
+        edited = st.data_editor(view, key=f"editor_{choice}", hide_index=True, width="stretch",
+                                disabled=["Input", "Source type", "Code"],
+                                column_config={c: st.column_config.NumberColumn(c, format="%.4g")
+                                               for c in ("Low", "Best guess", "High")})
+        overrides = {}
+        sourced = base.set_index("param_id")
+        for r in edited.itertuples(index=False):
+            new = (r.Low, r._2, r.High)
+            old = tuple(sourced.loc[r.Code, c] for c in ("low", "mid", "high"))
+            if not all(same(a, b) for a, b in zip(new, old)):
+                overrides[r.Code] = new
+        problems = check_overrides(base, overrides)
+        if problems:
+            st.error("Fix these before running or saving:\n\n" + "\n".join(f"- {p}" for p in problems))
+        if overrides:
+            st.markdown(f"**{len(overrides)} input(s) differ from the sourced values**")
+            st.dataframe(pd.DataFrame([{"Input": names.get(pid, pid),
+                                        "Sourced (low / best / high)": " / ".join(f"{float(v):.4g}" for v in sourced.loc[pid, ["low", "mid", "high"]]
+                                                                                   if not pd.isna(v)) or "blank",
+                                        "Now (low / best / high)": " / ".join(f"{float(v):.4g}" for v in vals)}
+                                       for pid, vals in overrides.items()]), hide_index=True, width="stretch")
+        c1, c2 = st.columns([2, 3])
+        new_name = c1.text_input("Save these values as a set named", value="" if choice == BASELINE_NAME else choice)
+        note = c2.text_input("Note (optional)", value="" if choice == BASELINE_NAME else load_set(choice).get("note", ""))
+        b1, b2 = st.columns(2)
+        if b1.button("Save assumption set", disabled=not overrides or bool(problems) or not new_name.strip()):
+            try:
+                save_set(new_name, overrides, base, note)
+                st.session_state.aset_pending = new_name.strip()
+                st.rerun()
+            except ValueError as err:
+                st.error(str(err))
+        if choice != BASELINE_NAME and b2.button(f"Delete '{choice}'"):
+            delete_set(choice)
+            st.session_state.aset_pending = BASELINE_NAME
+            st.rerun()
+    if problems:
+        return choice, None
+    unsaved = {k: list(v) for k, v in overrides.items()} != {k: list(v) for k, v in saved.items()}
+    label = choice + (" + unsaved changes" if unsaved else "")
+    return label, tuple(sorted((pid, tuple(float(x) for x in v)) for pid, v in overrides.items()))
+
+
+def run_section(chosen: list[str], assumptions: tuple[str, tuple]):
+    """Step 3: run button with advanced settings."""
+    st.subheader("3. Run the model")
+    label, overrides = assumptions
+    st.caption(f"Assumptions: **{label}**")
     with st.expander("Advanced settings"):
         st.caption("The model runs each plan many times, each time with a different set of plausible input values "
                    "(growth rates, costs, …), to show how uncertain the results are. More runs = smoother results "
@@ -315,11 +398,11 @@ def run_section(chosen: list[str]):
         seed = c2.number_input("Random seed", 0, 10_000, 0)
     seconds = 0.015 * n_runs * (len(chosen) + 1)
     if st.button(f"Run the model ({len(chosen) + 1} plans, about {seconds:.0f} s)", type="primary",
-                 disabled=not chosen):
+                 disabled=not chosen or overrides is None):
         keys = tuple(scenario_key(st.session_state.scenarios[n]) for n in [BASELINE.name] + chosen)
         with st.spinner("Running…"):
             try:
-                st.session_state.results = (*run(keys, int(n_runs), int(seed)), keys)
+                st.session_state.results = (*run(keys, int(n_runs), int(seed), overrides), keys, label, overrides)
             except (MissingParameters, ValueError) as err:
                 st.session_state.results = None
                 st.error(f"The model couldn't run these plans:\n\n{err}")
@@ -351,9 +434,11 @@ def takeaways(table: pd.DataFrame, costs: pd.DataFrame, rate: str):
     st.markdown("\n".join(lines))
 
 
-def results_section(results: dict, messages: list[str], keys: tuple):
-    """Step 3: key takeaways and result tabs."""
-    st.subheader("3. Results")
+def results_section(results: dict, messages: list[str], keys: tuple, label: str, overrides: tuple):
+    """Step 4: key takeaways and result tabs."""
+    st.subheader("4. Results")
+    st.caption(f"Assumptions used: **{label}**" + (f" ({len(overrides)} input(s) changed from sourced values)"
+                                                   if overrides else ""))
     for message in messages:
         st.warning("Some inputs are still placeholders, so treat these results with extra caution. " + message)
     rate = st.radio("How to value future spending", list(COST_COLUMNS), format_func=RATE_LABELS.get, horizontal=True,
@@ -367,8 +452,8 @@ def results_section(results: dict, messages: list[str], keys: tuple):
         st.markdown(f"**Key takeaways** (most likely results after {HORIZON_YEARS} years, compared with no action)")
         takeaways(table, costs, rate)
 
-    tabs = st.tabs(["Over time", "Costs", "Value for money", "Overall ranking", "What could change the answer",
-                    "Model inputs"])
+    tabs = st.tabs(["Over time", "Costs", "Value for money", "Overall ranking", "Emory goals",
+                    "What could change the answer", "Model inputs"])
     with tabs[0]:
         over_time(summary)
     with tabs[1]:
@@ -378,9 +463,11 @@ def results_section(results: dict, messages: list[str], keys: tuple):
     with tabs[3]:
         weights = ranking_tab(table, rate)
     with tabs[4]:
-        sensitivity_tab(keys, weights, rate)
+        goals_tab(summary, costs, table, keys, rate)
     with tabs[5]:
-        inputs_tab()
+        sensitivity_tab(keys, weights, rate, overrides)
+    with tabs[6]:
+        inputs_tab(table_with(overrides), label)
 
 
 def over_time(summary: pd.DataFrame):
@@ -470,7 +557,7 @@ def ranking_tab(table: pd.DataFrame, rate: str) -> dict[str, float]:
     return weights
 
 
-def sensitivity_tab(keys: tuple, weights: dict[str, float], rate: str):
+def sensitivity_tab(keys: tuple, weights: dict[str, float], rate: str, overrides: tuple = ()):
     """Which uncertain inputs could change the overall ranking."""
     st.markdown("Many model inputs (growth rates, costs, …) are uncertain. This checks each one in turn: it sets "
                 "that input to its **low** and then its **high** value, keeps everything else at its best guess, "
@@ -485,12 +572,13 @@ def sensitivity_tab(keys: tuple, weights: dict[str, float], rate: str):
     if st.button(f"Check the inputs (about {0.03 * len(keys) * 30:.0f} s)", type="primary"):
         with st.spinner("Trying each input at its low and high value…"):
             try:
-                state = ((keys, weights, rate), run_sensitivity(keys, tuple(sorted(weights.items())), rate))
+                state = ((keys, weights, rate, overrides),
+                         run_sensitivity(keys, tuple(sorted(weights.items())), rate, overrides))
             except (MissingParameters, ValueError) as err:
                 st.error(str(err))
                 return
         st.session_state.sensitivity = state
-    if not state or state[0] != (keys, weights, rate):
+    if not state or state[0] != (keys, weights, rate, overrides):
         return
     oat = state[1]
     names = parameter_names()
@@ -534,9 +622,65 @@ def sensitivity_tab(keys: tuple, weights: dict[str, float], rate: str):
                f"{int((table['swing'] == 0).sum())} other inputs have no effect on this plan.")
 
 
-def inputs_tab():
-    """Parameter table in words."""
-    params = load_parameters()
+def goals_tab(summary: pd.DataFrame, costs: pd.DataFrame, table: pd.DataFrame, keys: tuple, rate: str):
+    """Emory sustainability goals that bear on Lullwater, and what each plan does for them."""
+    st.markdown("Emory goals and policies that bear on Lullwater, what the preserve can contribute, and what each "
+                "plan you ran does for them and at what cost (today's dollars). Goals compiled from Emory's Office "
+                "of Sustainability Initiatives and Emory News; Emory's 2025–2036 Sustainability Vision (built on "
+                "the UN Sustainable Development Goals) was not yet published online, so these come from the 2015–2025 "
+                "Vision and standing policies. *Draft links for review.*")
+    patches = landscape().patches
+    plans = [scenario_from_key(k) for k in keys]
+    pv = costs[costs["cost"] == COST_COLUMNS[rate]].set_index("scenario")["median"]
+    trees = costs[costs["cost"] == "trees_planted"].set_index("scenario")["median"]
+    benefit = table.pivot(index="scenario", columns="metric", values="benefit_median")
+    change = canopy_change(summary, HORIZON_YEARS)
+    total_forest = forest_acres(patches)
+    for g in load_goals().itertuples():
+        with st.container(border=True):
+            st.markdown(f"**{g.goal_id}. {g.goal}**")
+            st.caption(f"{g.status}. Source: [{g.source}]({g.source_url})")
+            st.markdown(f"**Lullwater's part:** {g.lullwater_link}")
+            rows = []
+            if g.model_check == "canopy_no_net_loss":
+                for p in plans:
+                    rows.append({"Plan": p.name, f"Tree canopy change by year {HORIZON_YEARS} (points)": round(change[p.name], 1),
+                                 "No net loss?": "Yes" if change[p.name] >= 0 else "No", "Cost": money(pv.get(p.name, 0))})
+            elif g.model_check == "forest_cleared_share":
+                st.caption(f"Lullwater has {total_forest:.0f} acres of forest areas.")
+                for p in plans:
+                    acres, share = forest_cleared(patches, p)
+                    rows.append({"Plan": p.name, "Forest cleared of invasives (acres)": round(acres, 1),
+                                 "Share of Lullwater forest": f"{share:.0%}", "Reaches 25%?": "Yes" if share >= 0.25 else "No",
+                                 "Cost": money(pv.get(p.name, 0))})
+            elif g.model_check == "creek_canopy_and_erosion":
+                for p in plans:
+                    if p.name == BASELINE.name:
+                        continue
+                    rows.append({"Plan": p.name,
+                                 "Creek-side canopy vs no action (points)": round(benefit.loc[p.name, "creek_canopy_pct"], 1),
+                                 "Erosion risk vs no action (lower is better)": round(-benefit.loc[p.name, "erosion_index"], 4),
+                                 "Cost": money(pv.get(p.name, 0))})
+            elif g.model_check == "trees_planted":
+                for p in plans:
+                    n = trees.get(p.name, 0)
+                    rows.append({"Plan": p.name, "Native trees and shrubs planted": f"{n:,.0f}",
+                                 "Share of the 200-tree target": f"{n / 200:.0%}", "Cost": money(pv.get(p.name, 0))})
+            elif g.model_check == "turf_area":
+                total, target = turf_acres(patches)
+                st.markdown(f"Lullwater has **{total:.1f} acres** of mown turf; a 15% cut would convert **{target:.1f} acres**. "
+                            "The model has no turf-conversion action or cost data yet, so this is not costed.")
+            else:
+                st.markdown("Not estimated by the model.")
+            if rows:
+                st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+            st.markdown(f"**What Lullwater can do:** {g.what_lullwater_can_do}")
+
+
+def inputs_tab(params: pd.DataFrame | None = None, label: str = BASELINE_NAME):
+    """Parameter table in words (the inputs used for the results shown)."""
+    params = load_parameters() if params is None else params
+    st.caption(f"Inputs used: **{label}**")
     placeholders = set(placeholder_ids(params))
     names = parameter_names()
     st.markdown(f"The model uses **{len(params)} inputs**, each with a low, best-guess and high value from a cited "
@@ -563,7 +707,8 @@ def main():
         st.caption("Each area has an ID (P01–P29). Hover for its habitat and today's invasive and canopy cover. "
                    "Areas you pick in **Design your own plan** (left) turn dark green.")
     chosen = plan_picker()
-    run_section(chosen)
+    assumptions = assumptions_section()
+    run_section(chosen, assumptions)
     if st.session_state.results:
         results_section(*st.session_state.results)
 

@@ -129,17 +129,17 @@ def test_trail_closure_removes_access_and_trail_erosion():
 
 
 def test_planting_covers_only_cleared_ground_and_adds_canopy_after_establishment():
-    land = make_landscape()   # P02 starts at 10% invasive cover; clearing removes 90% of it -> 9% of the patch
+    land = make_landscape()   # P02: 10% invasive cover, 50% canopy; clearing removes 9% of the patch, half under canopy
     plan = Scenario("plant", [Action("I1", years=(1,), patch_ids=("P02",)), Action("I2", years=(1,), patch_ids=("P02",))])
     params = {**TEST_PARAMS, "CANOPY_GROWTH_PLANTED": 50.0}
     out = run_scenario(land, plan, params, 12)
     canopy = out["per_patch"]["canopy_pct"][:, 1]
     assert canopy[3] == 50.0                  # years 1-3 since planting: establishing
     assert canopy[4] > canopy[3]
-    assert canopy[12] == pytest.approx(59.0)  # planting adds at most the cleared 9% of the patch
+    assert canopy[12] == pytest.approx(54.5)  # planting adds at most the open cleared 4.5% of the patch
     a = acres(land, 1)
     removal = 1000 * a
-    assert out["cost_by_year"][1] == pytest.approx(removal + (400 * 5 + 100) * a * 0.09)  # plants + upkeep on 9%
+    assert out["cost_by_year"][1] == pytest.approx(removal + (400 * 5 + 100) * a * 0.045)  # plants + upkeep on 4.5%
 
 
 def test_planting_without_clearing_is_rejected():
