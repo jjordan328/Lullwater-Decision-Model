@@ -75,3 +75,14 @@ the preserve boundary, reads each zone from its legend colour, adds Candler Lake
 Pond from OpenStreetMap, and computes slope, soil, and distances to trails and streams.
 Check the result in `data/processed/map7_zones_check.png` (original map beside the traced
 zones). Invasive and canopy cover are blank until sourced.
+
+## Running the simulation and dashboard
+
+```bash
+python scripts/run_simulation.py          # starter scenarios, 1,000 runs each, saves CSVs to data/processed/
+streamlit run app/dashboard.py            # build scenarios, run them, compare results in the browser
+```
+
+The dashboard lets you build scenarios from interventions, patches (or patch groups) and years,
+then shows metric trajectories with 5th–95th percentile bands, costs, benefit per $10,000 of
+present-value cost (3% or 7%), and a weighted score with adjustable metric weights.

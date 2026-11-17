@@ -99,3 +99,15 @@ def starter_scenarios(patches, creek_patch_ids: set[str]) -> list[Scenario]:
         Scenario("S5 Streambank stabilization", [stabilize]),
         Scenario("S6 Combined: S4 + S5", [remove_floodplain, replant_floodplain, stabilize]),
     ]
+
+
+def patch_groups(patches, creek_patch_ids: set[str]) -> dict[str, tuple[str, ...]]:
+    """Named groups of land patches for quick selection: all land, floodplain, creek-side, heavily infested."""
+    land = patches[patches["habitat_type"] != "open_water"]
+    return {
+        "All land patches": tuple(land["patch_id"]),
+        "Floodplain forest": tuple(land.loc[land["habitat_type"] == "floodplain_forest", "patch_id"]),
+        "Creek-side (creek crosses)": tuple(sorted(creek_patch_ids)),
+        f"Heavily infested (≥{HEAVY_INFESTATION_PCT:.0f}% start)":
+            tuple(land.loc[land["invasive_cover_pct"] >= HEAVY_INFESTATION_PCT, "patch_id"]),
+    }

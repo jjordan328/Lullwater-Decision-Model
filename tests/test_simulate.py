@@ -221,3 +221,13 @@ def test_starter_scenarios_are_valid_and_pick_patches_by_rule():
     assert by_name["S1 Floodplain removal, one-off"].actions[0].patch_ids == ("P02",)
     assert by_name["S3 Heavy-infestation removal, maintained"].actions[0].patch_ids == ("P01",)
     assert by_name["S5 Streambank stabilization"].actions[0].patch_ids == ("P02",)
+
+
+def test_patch_groups_leave_out_water_and_follow_rules():
+    from lullwater.interventions import patch_groups
+    land = make_landscape()
+    land.patches.loc[0, "invasive_cover_pct"] = 40.0
+    groups = patch_groups(land.patches, {"P02"})
+    assert groups["All land patches"] == ("P01", "P02")
+    assert groups["Creek-side (creek crosses)"] == ("P02",)
+    assert [v for k, v in groups.items() if k.startswith("Heavily")][0] == ("P01",)
