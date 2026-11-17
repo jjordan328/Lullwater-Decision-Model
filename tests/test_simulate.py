@@ -218,9 +218,9 @@ def test_starter_scenarios_are_valid_and_pick_patches_by_rule():
     for s in scenarios:
         assert validate_scenario(s, {"P01", "P02", "P03"}, {"P02"}, {"way/1"}, horizon=20) == []
     by_name = {s.name: s for s in scenarios}
-    assert by_name["S1 Floodplain removal, one-off"].actions[0].patch_ids == ("P02",)
-    assert by_name["S3 Heavy-infestation removal, maintained"].actions[0].patch_ids == ("P01",)
-    assert by_name["S5 Streambank stabilization"].actions[0].patch_ids == ("P02",)
+    assert by_name["Clear floodplain invasives once"].actions[0].patch_ids == ("P02",)
+    assert by_name["Clear all heavily invaded areas + upkeep"].actions[0].patch_ids == ("P01",)
+    assert by_name["Stabilize creek banks"].actions[0].patch_ids == ("P02",)
 
 
 def test_patch_groups_leave_out_water_and_follow_rules():
@@ -228,6 +228,11 @@ def test_patch_groups_leave_out_water_and_follow_rules():
     land = make_landscape()
     land.patches.loc[0, "invasive_cover_pct"] = 40.0
     groups = patch_groups(land.patches, {"P02"})
-    assert groups["All land patches"] == ("P01", "P02")
-    assert groups["Creek-side (creek crosses)"] == ("P02",)
+    assert groups["Every land area"] == ("P01", "P02")
+    assert groups["Areas the creek runs through"] == ("P02",)
     assert [v for k, v in groups.items() if k.startswith("Heavily")][0] == ("P01",)
+
+
+def test_every_starter_scenario_has_a_description():
+    from lullwater.interventions import starter_scenarios
+    assert all(s.description for s in starter_scenarios(make_landscape().patches, {"P02"}))

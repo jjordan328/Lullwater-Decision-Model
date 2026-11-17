@@ -11,6 +11,25 @@ from lullwater.params import load_intervention_ids
 # Interventions the simulation knows how to apply. I0 (no action) needs no actions at all.
 APPLIED_INTERVENTIONS = {"I1", "I2", "I3", "I4"}
 
+# Plain-language names and explanations of each intervention (for the dashboard and reports).
+INTERVENTION_LABELS = {
+    "I1": "Remove invasive plants",
+    "I2": "Plant native trees and shrubs",
+    "I3": "Stabilize creek banks",
+    "I4": "Close trails",
+}
+INTERVENTION_HELP = {
+    "I1": "Cut and herbicide-treat invasive plants (mainly Chinese privet and English ivy). Each treatment removes "
+          "most of the cover, which then slowly grows back unless treated again. Soil is briefly exposed in "
+          "treatment years, so erosion rises that year.",
+    "I2": "Plant native seedlings after invasives are removed. Some die; survivors start adding tree canopy after "
+          "a few years. Includes plants, labour, protection and yearly upkeep until established.",
+    "I3": "Structural work (e.g. rock or log toes, regrading, live stakes) along the creek where it runs through "
+          "the chosen areas. Lowers the erosion risk of those areas.",
+    "I4": "Close chosen trails and restore the ground. Removes trampling erosion but reduces walking access. "
+          "(No cost data yet, so plans with trail closure cannot be run.)",
+}
+
 
 @dataclass(frozen=True)
 class Action:
@@ -28,13 +47,14 @@ class Scenario:
 
     name: str
     actions: list[Action] = field(default_factory=list)
+    description: str = ""
 
     def interventions(self) -> set[str]:
         """Intervention IDs used by this scenario."""
         return {a.intervention_id for a in self.actions}
 
 
-BASELINE = Scenario("I0 No action")
+BASELINE = Scenario("No action", description="Leave the preserve as it is. Every other plan is compared with this one.")
 
 
 def validate_scenario(scenario: Scenario, patch_ids: set[str], creek_patch_ids: set[str], trail_ids: set[str],
@@ -92,12 +112,20 @@ def starter_scenarios(patches, creek_patch_ids: set[str]) -> list[Scenario]:
     stabilize = Action("I3", (1,), patch_ids=creek)
     return [
         BASELINE,
-        Scenario("S1 Floodplain removal, one-off", [Action("I1", REMOVAL_YEARS, patch_ids=floodplain)]),
-        Scenario("S2 Floodplain removal, maintained", [remove_floodplain]),
-        Scenario("S3 Heavy-infestation removal, maintained", [Action("I1", maintained, patch_ids=heavy)]),
-        Scenario("S4 Floodplain removal + replanting", [remove_floodplain, replant_floodplain]),
-        Scenario("S5 Streambank stabilization", [stabilize]),
-        Scenario("S6 Combined: S4 + S5", [remove_floodplain, replant_floodplain, stabilize]),
+        Scenario("Clear floodplain invasives once", [Action("I1", REMOVAL_YEARS, patch_ids=floodplain)],
+                 "Remove privet and ivy from the floodplain forest along the creek, with one follow-up treatment "
+                 "the next year, then leave it."),
+        Scenario("Clear floodplain invasives + upkeep", [remove_floodplain],
+                 "Same floodplain clearing, then re-treat every 3 years to keep regrowth down."),
+        Scenario("Clear all heavily invaded areas + upkeep", [Action("I1", maintained, patch_ids=heavy)],
+                 f"Clear every area where invasives covered at least {HEAVY_INFESTATION_PCT:.0f}% at the start "
+                 "(floodplain and upland), re-treating every 3 years."),
+        Scenario("Clear floodplain + replant natives", [remove_floodplain, replant_floodplain],
+                 "Floodplain clearing with upkeep, plus planting native seedlings in the cleared floodplain."),
+        Scenario("Stabilize creek banks", [stabilize],
+                 "Structural bank repair wherever the creek runs through the preserve; no invasive work."),
+        Scenario("Full floodplain restoration", [remove_floodplain, replant_floodplain, stabilize],
+                 "Everything along the creek: clearing with upkeep, replanting, and bank repair."),
     ]
 
 
@@ -105,9 +133,9 @@ def patch_groups(patches, creek_patch_ids: set[str]) -> dict[str, tuple[str, ...
     """Named groups of land patches for quick selection: all land, floodplain, creek-side, heavily infested."""
     land = patches[patches["habitat_type"] != "open_water"]
     return {
-        "All land patches": tuple(land["patch_id"]),
+        "Every land area": tuple(land["patch_id"]),
         "Floodplain forest": tuple(land.loc[land["habitat_type"] == "floodplain_forest", "patch_id"]),
-        "Creek-side (creek crosses)": tuple(sorted(creek_patch_ids)),
-        f"Heavily infested (≥{HEAVY_INFESTATION_PCT:.0f}% start)":
+        "Areas the creek runs through": tuple(sorted(creek_patch_ids)),
+        f"Heavily invaded (≥{HEAVY_INFESTATION_PCT:.0f}% at start)":
             tuple(land.loc[land["invasive_cover_pct"] >= HEAVY_INFESTATION_PCT, "patch_id"]),
     }

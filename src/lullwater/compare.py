@@ -13,9 +13,26 @@ import pandas as pd
 
 # +1: higher is better; -1: lower is better. Open trail length is the access metric (more = better access).
 METRIC_DIRECTION = {"invasive_pct": -1, "canopy_pct": 1, "erosion_index": -1, "connectivity": 1, "open_trail_m": 1}
-METRIC_LABELS = {"invasive_pct": "Invasive cover (%)", "canopy_pct": "Canopy cover (%)",
-                 "erosion_index": "Erosion index (0-1)", "connectivity": "Creek connectivity (share)",
-                 "open_trail_m": "Open trails (m)"}
+METRIC_LABELS = {"invasive_pct": "Invasive plant cover", "canopy_pct": "Tree canopy cover",
+                 "erosion_index": "Erosion risk", "connectivity": "Creek-side forest connection",
+                 "open_trail_m": "Open trail length"}
+METRIC_UNITS = {"invasive_pct": "% of land", "canopy_pct": "% of land", "erosion_index": "index, 0-1",
+                "connectivity": "share of creek-side areas", "open_trail_m": "metres"}
+METRIC_HELP = {
+    "invasive_pct": "Share of the preserve's land covered by invasive plants (mainly privet and English ivy), "
+                    "averaged by area. Lower is better.",
+    "canopy_pct": "Share of the preserve's land under tree canopy (trees taller than 5 m), averaged by area. "
+                  "Higher is better.",
+    "erosion_index": "Relative soil-erosion risk from slope, soil, ground cover, trails and creek banks, scaled so "
+                     "the riskiest area today = 1. Lower is better.",
+    "connectivity": "Share of the areas the creek runs through that keep at least 60% tree canopy (enough to count "
+                    "as forest), so wildlife can move along the creek. Higher is better.",
+    "open_trail_m": "Total length of trails open to walkers (access). Higher is better.",
+}
+# How a positive benefit reads in words, per metric.
+BENEFIT_WORDS = {"invasive_pct": "points less invasive cover", "canopy_pct": "points more canopy",
+                 "erosion_index": "lower erosion risk (index)", "connectivity": "more creek-side areas connected",
+                 "open_trail_m": "m more open trail"}
 COST_COLUMNS = {"3%": "cost_pv_3pct", "7%": "cost_pv_7pct"}
 PER_DOLLARS = 10_000  # benefit is reported per this many dollars of present-value cost
 
@@ -80,3 +97,33 @@ def weighted_scores(table: pd.DataFrame, weights: dict[str, float], baseline: st
     out["score_per_10k"] = np.where(out["cost_median"] > 0, out["score"] / out["cost_median"] * PER_DOLLARS, np.nan)
     out.attrs["rate"] = rate
     return out.sort_values("score", ascending=False).reset_index()
+
+
+def overlapping_groups(summary: pd.DataFrame, metric: str, tolerance: float = 1e-6) -> list[list[str]]:
+    """Groups of scenarios whose median lines for a metric are identical (each group has 2+ scenarios)."""
+    sub = summary[summary["metric"] == metric]
+    lines = {name: g.sort_values("year")["median"].to_numpy() for name, g in sub.groupby("scenario", sort=False)}
+    groups: list[list[str]] = []
+    for name, line in lines.items():
+        for group in groups:
+            if np.allclose(lines[group[0]], line, atol=tolerance, rtol=0):
+                group.append(name)
+                break
+        else:
+            groups.append([name])
+    return [g for g in groups if len(g) > 1]
+
+
+def best_by_metric(table: pd.DataFrame) -> pd.DataFrame:
+    """Per metric: the scenario with the largest median benefit and the one with the most benefit per $10,000."""
+    rows = []
+    for metric, sub in table.groupby("metric", sort=False):
+        if sub["benefit_median"].max() <= 0:
+            rows.append({"metric": metric, "most_benefit": None, "best_value": None, "benefit": 0.0})
+            continue
+        top = sub.loc[sub["benefit_median"].idxmax()]
+        value = sub.dropna(subset=["per_10k_median"])
+        value = value[value["per_10k_median"] > 0]
+        rows.append({"metric": metric, "most_benefit": top["scenario"], "benefit": top["benefit_median"],
+                     "best_value": value.loc[value["per_10k_median"].idxmax(), "scenario"] if len(value) else None})
+    return pd.DataFrame(rows)

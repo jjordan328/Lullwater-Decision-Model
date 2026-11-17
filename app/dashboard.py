@@ -1,4 +1,4 @@
-"""Lullwater Preserve decision-support dashboard: build scenarios, run the Monte Carlo, compare results.
+"""Lullwater Preserve decision-support dashboard: pick or design management plans, run the model, compare results.
 
 Run: uv run streamlit run app/dashboard.py
 """
@@ -6,23 +6,26 @@ Run: uv run streamlit run app/dashboard.py
 import json
 import warnings
 
-import numpy as np
 import pandas as pd
 import streamlit as st
 
-from lullwater.compare import (COST_COLUMNS, METRIC_DIRECTION, METRIC_LABELS, PER_DOLLARS, benefit_table,
-                               rank_by_metric, weighted_scores)
-from lullwater.interventions import BASELINE, Action, Scenario, patch_groups, starter_scenarios, validate_scenario
+from lullwater.compare import (BENEFIT_WORDS, COST_COLUMNS, METRIC_HELP, METRIC_LABELS, METRIC_UNITS, PER_DOLLARS,
+                               benefit_table, best_by_metric, overlapping_groups, rank_by_metric, weighted_scores)
+from lullwater.interventions import (BASELINE, INTERVENTION_HELP, INTERVENTION_LABELS, Action, Scenario, patch_groups,
+                                     starter_scenarios, validate_scenario)
 from lullwater.params import load_parameters, placeholder_ids
 from lullwater.sensitivity import one_at_a_time, ranking_changes, tornado
 from lullwater.simulate import HORIZON_YEARS, MissingParameters, load_landscape, monte_carlo, summarize, summarize_costs
 
-st.set_page_config(page_title="Lullwater decision support", layout="wide")
+st.set_page_config(page_title="Lullwater plan comparison", layout="wide")
 
-INTERVENTION_NAMES = {"I1": "I1 Invasive removal", "I2": "I2 Native replanting",
-                      "I3": "I3 Streambank stabilization", "I4": "I4 Trail closure"}
 DEFAULT_RUNS = 200
+BASE_LABEL = "(all inputs at best guess)"
+PALETTE = ["#e45756", "#4c9be8", "#f2a541", "#54a24b", "#b279a2", "#eeca3b", "#ff9da6", "#72b7b2"]
+RATE_LABELS = {"3%": "3% (standard)", "7%": "7% (stricter)"}
 
+
+# ---------- data and labels ----------
 
 @st.cache_resource
 def landscape():
@@ -30,49 +33,101 @@ def landscape():
     return load_landscape()
 
 
+@st.cache_resource
+def habitat_names() -> dict[str, str]:
+    """Plain habitat name for each habitat code (from data/habitat_types.csv, without the Map 7 reference)."""
+    from lullwater.db import HABITAT_TYPES_PATH
+    table = pd.read_csv(HABITAT_TYPES_PATH)
+    return {r.habitat_type: r.description.split(" (")[0].split(";")[0] for r in table.itertuples()}
+
+
+@st.cache_resource
+def parameter_names() -> dict[str, str]:
+    """Plain description (first line) and unit for each parameter ID."""
+    table = load_parameters()
+    return {r.param_id: f"{str(r.description).splitlines()[0].split(';')[0]} ({r.unit})" for r in table.itertuples()}
+
+
 def creek_ids() -> set[str]:
-    """Patches the creek crosses."""
+    """Areas (patches) the creek runs through."""
     land = landscape()
     return set(land.patches.loc[land.creek_length_m > 0, "patch_id"])
 
 
+def starter_names() -> set[str]:
+    """Names of the ready-made plans."""
+    return {s.name for s in starter_scenarios(landscape().patches, creek_ids())}
+
+
+def years_text(years: tuple[int, ...]) -> str:
+    """'year 1' / 'years 1 and 2' / 'years 1, 2, 5 and 8'."""
+    if len(years) == 1:
+        return f"year {years[0]}"
+    return "years " + ", ".join(map(str, years[:-1])) + f" and {years[-1]}"
+
+
+def areas_text(patch_ids: tuple[str, ...]) -> str:
+    """'3 floodplain forest areas (P01, P03, P11)' or '9 areas (...)' when habitats are mixed."""
+    habitats = set(landscape().patches.set_index("patch_id").loc[list(patch_ids), "habitat_type"])
+    kind = habitat_names().get(next(iter(habitats)), "").lower() + " " if len(habitats) == 1 else ""
+    noun = "area" if len(patch_ids) == 1 else "areas"
+    return f"{len(patch_ids)} {kind}{noun} ({', '.join(patch_ids)})"
+
+
+def trail_label(trail_id: str) -> str:
+    """Trail name (or 'unnamed trail') with its length."""
+    row = landscape().trails.set_index("trail_id").loc[trail_id]
+    name = row["name"] if isinstance(row["name"], str) else "Unnamed trail"
+    return f"{name} ({row['length_m']:.0f} m, {trail_id})"
+
+
+def describe(action: Action) -> str:
+    """One action in words, e.g. 'Remove invasive plants in 3 floodplain forest areas (...) in years 1 and 2'."""
+    where = (f"on {len(action.trail_ids)} trail(s): " + ", ".join(trail_label(t) for t in action.trail_ids)
+             if action.trail_ids else f"in {areas_text(action.patch_ids)}")
+    return f"{INTERVENTION_LABELS[action.intervention_id]} {where} in {years_text(action.years)}"
+
+
+def money(value: float) -> str:
+    """$12,345 (or — for missing)."""
+    return "—" if pd.isna(value) else f"${value:,.0f}"
+
+
+# ---------- running the model ----------
+
 def scenario_key(scenario: Scenario) -> tuple:
-    """Hashable description of a scenario (for caching)."""
+    """Hashable description of a plan (for caching)."""
     return (scenario.name, tuple((a.intervention_id, a.years, a.patch_ids, a.trail_ids) for a in scenario.actions))
 
 
 def scenario_from_key(key: tuple) -> Scenario:
-    """Rebuild a scenario from scenario_key()."""
+    """Rebuild a plan from scenario_key()."""
     name, actions = key
     return Scenario(name, [Action(i, years, patch_ids, trail_ids) for i, years, patch_ids, trail_ids in actions])
 
 
 @st.cache_data(show_spinner=False)
 def run(keys: tuple, n_runs: int, seed: int) -> tuple[dict, list[str]]:
-    """Monte Carlo for the given scenarios; returns results and any placeholder warnings."""
+    """Monte Carlo for the given plans; returns results and any placeholder warnings."""
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         results = monte_carlo(landscape(), [scenario_from_key(k) for k in keys], n_runs=n_runs, seed=seed)
     return results, [str(w.message) for w in caught]
 
 
-def describe(action: Action) -> str:
-    """One-line description of an action."""
-    where = action.patch_ids or tuple(trail_label(t) for t in action.trail_ids)
-    return f"{INTERVENTION_NAMES[action.intervention_id]} on {', '.join(where)} in year{'s' if len(action.years) > 1 else ''} {', '.join(map(str, action.years))}"
+@st.cache_data(show_spinner=False)
+def run_sensitivity(keys: tuple, weights: tuple, rate: str) -> pd.DataFrame:
+    """One-at-a-time sensitivity of the overall ranking for the given plans, weights and rate."""
+    return one_at_a_time(landscape(), [scenario_from_key(k) for k in keys], dict(weights), rate)
 
 
-def trail_label(trail_id: str) -> str:
-    """Trail name (or 'unnamed') with its OSM id and length."""
-    row = landscape().trails.set_index("trail_id").loc[trail_id]
-    name = row["name"] if isinstance(row["name"], str) else "unnamed"
-    return f"{name} ({trail_id}, {row['length_m']:.0f} m)"
-
+# ---------- charts ----------
 
 def patch_map(highlight: set[str]) -> dict:
-    """Vega-Lite map of the patches with their IDs; highlighted patches are filled darker."""
-    patches = landscape().patches.to_crs("EPSG:4326")
-    features = json.loads(patches[["patch_id", "habitat_type", "invasive_cover_pct", "canopy_cover_pct",
+    """Map of the areas with their IDs; highlighted areas are dark green."""
+    patches = landscape().patches.to_crs("EPSG:4326").copy()
+    patches["habitat"] = patches["habitat_type"].map(habitat_names())
+    features = json.loads(patches[["patch_id", "habitat", "invasive_cover_pct", "canopy_cover_pct",
                                    "geometry"]].to_json())["features"]
     for f in features:
         f["properties"]["selected"] = f["properties"]["patch_id"] in highlight
@@ -81,14 +136,16 @@ def patch_map(highlight: set[str]) -> dict:
     return {
         "projection": {"type": "mercator"},
         "layer": [
-            {"data": {"values": features, "format": {"type": "json"}}, "mark": {"type": "geoshape", "stroke": "#444",
-                                                                                  "strokeWidth": 0.6},
+            {"data": {"values": features, "format": {"type": "json"}},
+             "mark": {"type": "geoshape", "stroke": "#444", "strokeWidth": 0.6},
              "encoding": {"color": {"field": "properties.selected", "type": "nominal",
                                     "scale": {"domain": [False, True], "range": ["#dfe9d8", "#3b7d3b"]}, "legend": None},
-                          "tooltip": [{"field": "properties.patch_id", "title": "Patch"},
-                                      {"field": "properties.habitat_type", "title": "Habitat"},
-                                      {"field": "properties.invasive_cover_pct", "title": "Invasive %", "format": ".0f"},
-                                      {"field": "properties.canopy_cover_pct", "title": "Canopy %", "format": ".0f"}]}},
+                          "tooltip": [{"field": "properties.patch_id", "title": "Area"},
+                                      {"field": "properties.habitat", "title": "Habitat"},
+                                      {"field": "properties.invasive_cover_pct", "title": "Invasive cover today (%)",
+                                       "format": ".0f"},
+                                      {"field": "properties.canopy_cover_pct", "title": "Tree canopy today (%)",
+                                       "format": ".0f"}]}},
             {"data": {"values": labels}, "mark": {"type": "text", "fontSize": 9},
              "encoding": {"longitude": {"field": "lon", "type": "quantitative"},
                           "latitude": {"field": "lat", "type": "quantitative"}, "text": {"field": "patch_id"}}},
@@ -96,288 +153,404 @@ def patch_map(highlight: set[str]) -> dict:
     }
 
 
-def band_chart(summary: pd.DataFrame, metric: str) -> dict:
-    """Vega-Lite chart: median line and 5th-95th percentile band per scenario over the years."""
-    data = summary[summary["metric"] == metric].to_dict("records")
-    color = {"field": "scenario", "type": "nominal", "legend": {"orient": "bottom", "columns": 2, "labelLimit": 320}}
+def band_chart(summary: pd.DataFrame, metric: str, groups: list[list[str]]) -> tuple[dict, dict[str, str]]:
+    """Median line and likely range (5th-95th percentile band) per plan; plans with identical results share a line."""
+    data = summary[summary["metric"] == metric].copy()
+    for group in groups:
+        data = data[~data["scenario"].isin(group[1:])]
+        data.loc[data["scenario"] == group[0], "scenario"] = " = ".join(group)
+    domain = list(dict.fromkeys(data["scenario"]))
+    palette = iter(PALETTE)
+    colors = ["#9a9a9a" if name.split(" = ")[0] == BASELINE.name or BASELINE.name in name.split(" = ")
+              else next(palette, "#888888") for name in domain]
+    color = {"field": "scenario", "type": "nominal", "title": "Plan", "scale": {"domain": domain, "range": colors},
+             "legend": None}
+    y_title = f"{METRIC_LABELS[metric]} ({METRIC_UNITS[metric]})"
     return {
-        "data": {"values": data},
+        "data": {"values": data.to_dict("records")},
         "layer": [
             {"mark": {"type": "area", "opacity": 0.12},
-             "encoding": {"x": {"field": "year", "type": "quantitative", "title": "Year"},
-                          "y": {"field": "p5", "type": "quantitative", "title": METRIC_LABELS[metric],
-                                "scale": {"zero": False}},
+             "encoding": {"x": {"field": "year", "type": "quantitative", "title": "Years from now"},
+                          "y": {"field": "p5", "type": "quantitative", "title": y_title, "scale": {"zero": False}},
                           "y2": {"field": "p95"}, "color": {**color, "legend": None}}},
-            {"mark": {"type": "line", "strokeWidth": 2},
+            {"mark": {"type": "line", "strokeWidth": 2.5},
              "encoding": {"x": {"field": "year", "type": "quantitative"}, "y": {"field": "median", "type": "quantitative"},
                           "color": color,
-                          "tooltip": [{"field": "scenario"}, {"field": "year"},
-                                      {"field": "median", "format": ".3f"}, {"field": "p5", "format": ".3f"},
-                                      {"field": "p95", "format": ".3f"}]}},
+                          "tooltip": [{"field": "scenario", "title": "Plan"}, {"field": "year", "title": "Year"},
+                                      {"field": "median", "title": "Most likely", "format": ".2f"},
+                                      {"field": "p5", "title": "Low end", "format": ".2f"},
+                                      {"field": "p95", "title": "High end", "format": ".2f"}]}},
         ],
-    }
-
-
-@st.cache_data(show_spinner=False)
-def run_sensitivity(keys: tuple, weights: tuple, rate: str) -> pd.DataFrame:
-    """One-at-a-time sensitivity of the weighted-score ranking for the given scenarios, weights and rate."""
-    return one_at_a_time(landscape(), [scenario_from_key(k) for k in keys], dict(weights), rate)
+    }, dict(zip(domain, colors))
 
 
 def tornado_chart(table: pd.DataFrame, measure_label: str) -> dict:
-    """Vega-Lite tornado: bars from the base value to the value at each parameter's low and high."""
-    rows = [{"param_id": r.param_id, "setting": f"{setting} value", "value": getattr(r, f"at_{setting}"),
-             "base": r.base, "swing": r.swing} for r in table.itertuples() for setting in ("low", "high")]
-    order = list(table["param_id"])
+    """Bars from the best-guess result to the result with each input at its low and high value."""
+    rows = [{"input": r.label, "setting": f"input at its {setting}", "value": getattr(r, f"at_{setting}"),
+             "base": r.base} for r in table.itertuples() for setting in ("low", "high")]
     return {
         "data": {"values": rows}, "height": {"step": 30},
         "layer": [
             {"mark": {"type": "bar", "height": 16},
-             "encoding": {"y": {"field": "param_id", "type": "nominal", "sort": order, "title": None,
-                                "axis": {"labelLimit": 260}},
+             "encoding": {"y": {"field": "input", "type": "nominal", "sort": list(table["label"]), "title": None,
+                                "axis": {"labelLimit": 380}},
                           "x": {"field": "value", "type": "quantitative", "title": measure_label,
                                 "scale": {"zero": False}},
                           "x2": {"field": "base"},
-                          "color": {"field": "setting", "type": "nominal", "title": "Parameter at",
-                                    "scale": {"domain": ["low value", "high value"], "range": ["#4c78a8", "#e45756"]},
+                          "color": {"field": "setting", "type": "nominal", "title": None,
+                                    "scale": {"domain": ["input at its low", "input at its high"],
+                                              "range": ["#4c78a8", "#e45756"]},
                                     "legend": {"orient": "bottom"}},
-                          "tooltip": [{"field": "param_id", "title": "Parameter"}, {"field": "setting"},
-                                      {"field": "value", "format": ".4f"}, {"field": "base", "format": ".4f"}]}},
+                          "tooltip": [{"field": "input", "title": "Input"}, {"field": "setting", "title": "Setting"},
+                                      {"field": "value", "title": "Result", "format": ".4f"},
+                                      {"field": "base", "title": "Best guess", "format": ".4f"}]}},
             {"mark": {"type": "rule", "strokeDash": [4, 3]}, "encoding": {"x": {"aggregate": "mean", "field": "base"}}},
         ],
     }
 
 
-def show_sensitivity(keys: tuple, weights: dict[str, float], rate: str):
-    """Sensitivity tab: which parameters change the weighted-score ranking."""
-    st.markdown("Each uncertain parameter is set to its **low**, then its **high** value with every other parameter "
-                "at mid (one run per scenario, no random draws). Uses the weights from the *Weighted score* tab "
-                f"and the {rate} discount rate. Fixed parameters are not tested.")
-    if sum(weights.values()) == 0:
-        st.info("Set at least one weight above 0 in the Weighted score tab.")
-        return
-    if len(keys) < 3:
-        st.info("Compare at least two scenarios besides no action to see ranking changes.")
-        return
-    if not st.button(f"Run sensitivity analysis (about {0.03 * len(keys) * 30:.0f} s)"):
-        if "sensitivity" not in st.session_state or st.session_state.sensitivity[0] != (keys, weights, rate):
-            return
-    else:
-        with st.spinner("Running each parameter at low and high…"):
-            try:
-                oat = run_sensitivity(keys, tuple(sorted(weights.items())), rate)
-            except (MissingParameters, ValueError) as err:
-                st.error(str(err))
-                return
-        st.session_state.sensitivity = ((keys, weights, rate), oat)
-    oat = st.session_state.sensitivity[1]
-
-    by = st.radio("Rank scenarios by", ["Score per $10k", "Score (0–1)"], horizontal=True)
-    rank_column, measure = ("rank_per_10k", "score_per_10k") if by == "Score per $10k" else ("rank_score", "score")
-    changes = ranking_changes(oat, rank_column)
-    base_top = changes.attrs.get("base_top", "")
-    flips = changes[changes["top_changes"]] if not changes.empty else changes
-    st.markdown(f"With every parameter at mid, **{base_top}** ranks first.")
-    if flips.empty:
-        st.success("No single parameter, moved to its low or high value, changes which scenario ranks first.")
-    else:
-        st.warning("The top scenario changes when these parameters move to their low or high value: "
-                   + "; ".join(f"**{r.param_id}** (low → {r.top_at_low}; high → {r.top_at_high})"
-                               for r in flips.itertuples()))
-    moved = changes[changes["moved"] > 0] if not changes.empty else changes
-    if not moved.empty:
-        st.markdown("**Parameters that change the ranking** (number of scenarios whose rank changes)")
-        st.dataframe(moved[["param_id", "top_at_low", "moved_at_low", "top_at_high", "moved_at_high"]].rename(columns={
-            "param_id": "Parameter", "top_at_low": "Top at low", "moved_at_low": "Ranks changed at low",
-            "top_at_high": "Top at high", "moved_at_high": "Ranks changed at high"}), width="stretch", hide_index=True)
-
-    scenarios = list(oat.loc[oat["param_id"] == "(all at mid)", "scenario"])
-    scenario = st.selectbox("Tornado chart for", scenarios,
-                            index=scenarios.index(base_top) if base_top in scenarios else 0)
-    table = tornado(oat, scenario, measure)
-    shown = table[table["swing"] > 0].head(15)
-    if shown.empty:
-        st.info("No parameter changes this scenario's result.")
-    else:
-        st.vega_lite_chart(tornado_chart(shown, by), width="stretch")
-        st.caption(f"Dashed line = value with every parameter at mid. Showing the {len(shown)} parameters with the "
-                   f"largest swing; {int((table['swing'] == 0).sum())} others have no effect on this scenario.")
-
+# ---------- page sections ----------
 
 def init_state():
-    """Load the starter scenarios and an empty draft on first visit."""
+    """Load the ready-made plans and an empty draft on first visit."""
     if "scenarios" not in st.session_state:
         st.session_state.scenarios = {s.name: s for s in starter_scenarios(landscape().patches, creek_ids())}
         st.session_state.draft = []
         st.session_state.results = None
 
 
-def scenario_builder():
-    """Sidebar form to assemble a new scenario action by action."""
+def plan_builder():
+    """Sidebar: design a custom plan step by step."""
     land = landscape()
-    st.sidebar.header("Build a scenario")
-    intervention = st.sidebar.selectbox("Intervention", list(INTERVENTION_NAMES), format_func=INTERVENTION_NAMES.get)
+    sb = st.sidebar
+    sb.header("Design your own plan")
+    sb.caption("Add one or more steps (what to do, where, and when), name the plan, then save it. "
+               "It will appear in the list of plans to compare.")
+    intervention = sb.selectbox("What to do", list(INTERVENTION_LABELS), format_func=INTERVENTION_LABELS.get)
+    sb.caption(INTERVENTION_HELP[intervention])
     patch_ids, trail_ids = (), ()
     if intervention == "I4":
-        trail_ids = tuple(st.sidebar.multiselect("Trails", list(land.trails["trail_id"]), format_func=trail_label))
+        trail_ids = tuple(sb.multiselect("Which trails", list(land.trails["trail_id"]), format_func=trail_label))
     else:
         allowed = sorted(creek_ids()) if intervention == "I3" else list(land.patches.loc[land.land, "patch_id"])
-        groups = {k: v for k, v in patch_groups(land.patches, creek_ids()).items()
-                  if set(v) <= set(allowed)}
-        group = st.sidebar.selectbox("Start from a group", ["(none)"] + list(groups))
-        default = list(groups.get(group, ()))
-        patch_ids = tuple(st.sidebar.multiselect("Patches", allowed, default=default,
-                                                 key=f"patches_{intervention}_{group}"))
-    years = tuple(sorted(st.sidebar.multiselect("Years", list(range(1, HORIZON_YEARS + 1)), default=[1])))
-    if st.sidebar.button("Add action", disabled=not (patch_ids or trail_ids) or not years):
+        groups = {k: v for k, v in patch_groups(land.patches, creek_ids()).items() if set(v) <= set(allowed)}
+        group = sb.selectbox("Where — quick pick", ["Choose areas myself"] + list(groups))
+        habitat = land.patches.set_index("patch_id")["habitat_type"].map(habitat_names())
+        patch_ids = tuple(sb.multiselect("Where — areas (see the map)", allowed, default=list(groups.get(group, ())),
+                                         format_func=lambda p: f"{p} · {habitat[p]}",
+                                         key=f"patches_{intervention}_{group}"))
+        if intervention == "I3":
+            sb.caption("Bank work is only possible where the creek runs through an area.")
+    years = tuple(sorted(sb.multiselect("When — years from now", list(range(1, HORIZON_YEARS + 1)), default=[1])))
+    if sb.button("Add this step", disabled=not (patch_ids or trail_ids) or not years, type="primary"):
         st.session_state.draft.append(Action(intervention, years, patch_ids, trail_ids))
 
     if st.session_state.draft:
-        st.sidebar.markdown("**Actions so far**")
-        for a in st.session_state.draft:
-            st.sidebar.caption("• " + describe(a))
-        name = st.sidebar.text_input("Scenario name", value=f"C{len(st.session_state.scenarios)} Custom")
-        col1, col2, col3 = st.sidebar.columns(3)
-        if col1.button("Save"):
-            scenario = Scenario(name.strip(), list(st.session_state.draft))
+        sb.markdown("**Your plan so far**")
+        for i, a in enumerate(st.session_state.draft, start=1):
+            sb.caption(f"{i}. {describe(a)}")
+        name = sb.text_input("Plan name", value=f"My plan {len(st.session_state.scenarios) - 6}")
+        description = sb.text_input("Short description (optional)")
+        col1, col2, col3 = sb.columns(3)
+        if col1.button("Save plan"):
+            scenario = Scenario(name.strip(), list(st.session_state.draft), description.strip())
             problems = validate_scenario(scenario, set(land.patches["patch_id"]), creek_ids(),
                                          set(land.trails["trail_id"]), HORIZON_YEARS)
             if not scenario.name or scenario.name in st.session_state.scenarios:
-                st.sidebar.error("Give the scenario a new, unique name.")
+                sb.error("Give the plan a new name that isn't already used.")
             elif problems:
-                st.sidebar.error("\n".join(problems))
+                sb.error("This plan can't be run:\n\n" + "\n".join(f"- {p}" for p in problems))
             else:
                 st.session_state.scenarios[scenario.name] = scenario
                 st.session_state.draft = []
                 st.rerun()
-        if col2.button("Undo"):
+        if col2.button("Undo step"):
             st.session_state.draft.pop()
             st.rerun()
-        if col3.button("Clear"):
+        if col3.button("Start over"):
             st.session_state.draft = []
             st.rerun()
-
-    highlight = set().union(*[a.patch_ids for a in st.session_state.draft]) if st.session_state.draft else set(patch_ids)
-    with st.expander("Patch map", expanded=True):
-        st.vega_lite_chart(patch_map(highlight), width="stretch", height=460)
-        st.caption("Dark green = patches selected in the scenario builder. Hover for habitat, invasive and canopy cover.")
+    return set().union(*[a.patch_ids for a in st.session_state.draft]) if st.session_state.draft else set(patch_ids)
 
 
-def scenario_list():
-    """Table of saved scenarios with a delete option for custom ones."""
-    with st.expander("Scenarios", expanded=False):
-        for name, s in st.session_state.scenarios.items():
-            st.markdown(f"**{name}**")
-            for a in s.actions:
+def plan_picker() -> list[str]:
+    """Step 1: tick the plans to compare; each shows its description and steps."""
+    st.subheader("1. Choose plans to compare")
+    st.caption("Every plan is compared with **No action** (leaving the preserve as it is), which is always included.")
+    chosen = []
+    custom = [n for n in st.session_state.scenarios if n not in starter_names()]
+    cols = st.columns(2)
+    names = [n for n in st.session_state.scenarios if n != BASELINE.name]
+    for i, name in enumerate(names):
+        scenario = st.session_state.scenarios[name]
+        with cols[i % 2].container(border=True):
+            st.markdown(f"#### {name}" + ("  \n*your plan*" if name in custom else ""))
+            if st.checkbox("Include in comparison", value=True, key=f"pick_{name}"):
+                chosen.append(name)
+            if scenario.description:
+                st.markdown(scenario.description)
+            for a in scenario.actions:
                 st.caption("• " + describe(a))
-            if not s.actions:
-                st.caption("• No actions (baseline)")
-        custom = [n for n in st.session_state.scenarios
-                  if n not in {s.name for s in starter_scenarios(landscape().patches, creek_ids())}]
-        if custom:
-            remove = st.selectbox("Delete a custom scenario", ["(none)"] + custom)
-            if remove != "(none)" and st.button("Delete"):
-                del st.session_state.scenarios[remove]
+            if name in custom and st.button("Delete this plan", key=f"del_{name}"):
+                del st.session_state.scenarios[name]
                 st.rerun()
+    return chosen
 
 
-def show_results(results: dict, messages: list[str], keys: tuple):
-    """Tabs with trajectories, costs, benefit per dollar, weighted score, and parameter warnings."""
+def run_section(chosen: list[str]):
+    """Step 2: run button with advanced settings."""
+    st.subheader("2. Run the model")
+    with st.expander("Advanced settings"):
+        st.caption("The model runs each plan many times, each time with a different set of plausible input values "
+                   "(growth rates, costs, …), to show how uncertain the results are. More runs = smoother results "
+                   "but slower. The random seed makes runs repeatable.")
+        c1, c2 = st.columns(2)
+        n_runs = c1.number_input("Runs per plan", 20, 2000, DEFAULT_RUNS, step=100)
+        seed = c2.number_input("Random seed", 0, 10_000, 0)
+    seconds = 0.015 * n_runs * (len(chosen) + 1)
+    if st.button(f"Run the model ({len(chosen) + 1} plans, about {seconds:.0f} s)", type="primary",
+                 disabled=not chosen):
+        keys = tuple(scenario_key(st.session_state.scenarios[n]) for n in [BASELINE.name] + chosen)
+        with st.spinner("Running…"):
+            try:
+                st.session_state.results = (*run(keys, int(n_runs), int(seed)), keys)
+            except (MissingParameters, ValueError) as err:
+                st.session_state.results = None
+                st.error(f"The model couldn't run these plans:\n\n{err}")
+    if not chosen:
+        st.info("Tick at least one plan above.")
+
+
+def takeaways(table: pd.DataFrame, costs: pd.DataFrame, rate: str):
+    """Plain-language summary of the main results."""
+    lines = []
+    for r in best_by_metric(table).itertuples():
+        if r.metric == "open_trail_m":
+            continue
+        label = METRIC_LABELS[r.metric].lower()
+        if pd.isna(r.most_benefit):
+            lines.append(f"- **{METRIC_LABELS[r.metric]}:** no plan improves {label} compared with no action.")
+            continue
+        sub = table[table["metric"] == r.metric]
+        tied = sub.loc[(sub["benefit_median"] - r.benefit).abs() < 1e-9, "scenario"].tolist()
+        who = "*" + "*, *".join(tied) + "*" + (" tie for the biggest improvement" if len(tied) > 1 else " improves it most")
+        text = f"- **{METRIC_LABELS[r.metric]}:** {who} ({r.benefit:.3g} {BENEFIT_WORDS[r.metric]} by year {HORIZON_YEARS})"
+        if not pd.isna(r.best_value) and r.best_value != r.most_benefit:
+            text += f"; *{r.best_value}* gets the most improvement per dollar"
+        lines.append(text + ".")
+    pv = costs[costs["cost"] == COST_COLUMNS[rate]].set_index("scenario")["median"].drop(BASELINE.name, errors="ignore")
+    if len(pv):
+        lines.append(f"- **Cost:** from {money(pv.min())} (*{pv.idxmin()}*) to {money(pv.max())} (*{pv.idxmax()}*), "
+                     "in today's dollars.")
+    st.markdown("\n".join(lines))
+
+
+def results_section(results: dict, messages: list[str], keys: tuple):
+    """Step 3: key takeaways and result tabs."""
+    st.subheader("3. Results")
     for message in messages:
-        st.warning(message)
-    rate = st.radio("Discount rate for present-value cost", list(COST_COLUMNS), horizontal=True)
+        st.warning("Some inputs are still placeholders, so treat these results with extra caution. " + message)
+    rate = st.radio("How to value future spending", list(COST_COLUMNS), format_func=RATE_LABELS.get, horizontal=True,
+                    help="Money spent in later years counts for less in today's dollars ('present value'). 3% is the "
+                         "standard rate; 7% discounts the future more and is a common check.")
     summary = summarize(results)
     costs = summarize_costs(results)
     table = benefit_table(results, BASELINE.name, rate)
-    tabs = st.tabs(["Trajectories", "Costs", "Benefit per dollar", "Weighted score", "Sensitivity", "Parameters"])
 
+    with st.container(border=True):
+        st.markdown(f"**Key takeaways** (most likely results after {HORIZON_YEARS} years, compared with no action)")
+        takeaways(table, costs, rate)
+
+    tabs = st.tabs(["Over time", "Costs", "Value for money", "Overall ranking", "What could change the answer",
+                    "Model inputs"])
     with tabs[0]:
-        metric = st.selectbox("Metric", list(METRIC_LABELS), format_func=METRIC_LABELS.get)
-        st.vega_lite_chart(band_chart(summary, metric), width="stretch", height=420)
-        st.caption("Lines are medians; shaded bands are the 5th–95th percentile across runs.")
-        final = summary[(summary["year"] == HORIZON_YEARS)].pivot(index="scenario", columns="metric", values="median")
-        st.markdown(f"**Medians at year {HORIZON_YEARS}**")
-        st.dataframe(final.rename(columns=METRIC_LABELS).round(3), width="stretch")
-
+        over_time(summary)
     with tabs[1]:
-        wide = costs.pivot(index="scenario", columns="cost", values=["median", "p5", "p95"])
-        show = pd.DataFrame({
-            "Undiscounted (median)": wide[("median", "cost_undiscounted")],
-            f"PV {rate} (median)": wide[("median", COST_COLUMNS[rate])],
-            f"PV {rate} 5th pct": wide[("p5", COST_COLUMNS[rate])],
-            f"PV {rate} 95th pct": wide[("p95", COST_COLUMNS[rate])],
-            "Volunteer hours (median)": wide[("median", "volunteer_hours")],
-        })
-        st.dataframe(show.style.format("{:,.0f}"), width="stretch")
-        st.caption("Costs in 2026 USD. Volunteer hours are reported separately and not included in cost.")
-
+        cost_tab(costs, rate)
     with tabs[2]:
-        metric = st.selectbox("Rank by", list(METRIC_LABELS), format_func=METRIC_LABELS.get, key="rank_metric")
-        ranked = rank_by_metric(table, metric)
-        better = "lower" if METRIC_DIRECTION[metric] < 0 else "higher"
-        st.markdown(f"Benefit = scenario minus no action at year {HORIZON_YEARS}, signed so positive is better "
-                    f"({better} {METRIC_LABELS[metric].lower()} is better). Per ${PER_DOLLARS:,} of PV cost at {rate}.")
-        st.dataframe(ranked[["scenario", "benefit_median", "benefit_p5", "benefit_p95", "cost_median",
-                             "per_10k_median", "per_10k_p5", "per_10k_p95"]].rename(columns={
-            "benefit_median": "Benefit (median)", "benefit_p5": "Benefit 5th", "benefit_p95": "Benefit 95th",
-            "cost_median": f"PV cost {rate}", "per_10k_median": "Per $10k (median)", "per_10k_p5": "Per $10k 5th",
-            "per_10k_p95": "Per $10k 95th"}).style.format(
-            {"Benefit (median)": "{:.3f}", "Benefit 5th": "{:.3f}", "Benefit 95th": "{:.3f}",
-             f"PV cost {rate}": "{:,.0f}", "Per $10k (median)": "{:.4f}", "Per $10k 5th": "{:.4f}",
-             "Per $10k 95th": "{:.4f}"}, na_rep="—"), width="stretch", hide_index=True)
-
+        value_tab(table, rate)
     with tabs[3]:
-        st.markdown("Each metric's median benefit is scaled 0–1 across the scenarios run (worst = 0, best = 1), "
-                    "then averaged with your weights. Scores change if you add or remove scenarios.")
-        cols = st.columns(len(METRIC_LABELS))
-        weights = {m: c.slider(METRIC_LABELS[m], 0, 10, 0 if m == "open_trail_m" else 5, key=f"w_{m}")
-                   for m, c in zip(METRIC_LABELS, cols)}
-        if sum(weights.values()) == 0:
-            st.info("Set at least one weight above 0.")
-        else:
-            scores = weighted_scores(table, weights, BASELINE.name, rate)
-            show = scores[["scenario", "score", "cost_median", "score_per_10k"]].rename(columns={
-                "score": "Score (0–1)", "cost_median": f"PV cost {rate}", "score_per_10k": "Score per $10k"})
-            st.dataframe(show.style.format({"Score (0–1)": "{:.3f}", f"PV cost {rate}": "{:,.0f}",
-                                            "Score per $10k": "{:.4f}"}, na_rep="—"), width="stretch", hide_index=True)
-
+        weights = ranking_tab(table, rate)
     with tabs[4]:
-        show_sensitivity(keys, weights, rate)
-
+        sensitivity_tab(keys, weights, rate)
     with tabs[5]:
-        params = load_parameters()
-        placeholders = set(placeholder_ids(params))
-        st.markdown(f"{len(params)} parameters; {len(placeholders)} still placeholders: "
-                    f"{', '.join(sorted(placeholders)) or 'none'}.")
-        st.dataframe(params[["param_id", "description", "unit", "low", "mid", "high", "source_type", "verified_by"]],
-                     width="stretch", hide_index=True)
+        inputs_tab()
+
+
+def over_time(summary: pd.DataFrame):
+    """Trajectory chart with explanation and year-20 table."""
+    metric = st.selectbox("Show", list(METRIC_LABELS), format_func=METRIC_LABELS.get)
+    st.caption(METRIC_HELP[metric])
+    groups = overlapping_groups(summary, metric)
+    spec, colors = band_chart(summary, metric, groups)
+    st.markdown("<br>".join(
+        f"<span style='color:{c}; font-size:1.3em'>━</span>&nbsp;{name}" for name, c in colors.items()),
+        unsafe_allow_html=True)
+    st.vega_lite_chart(spec, width="stretch", height=420)
+    notes = ["Lines show the most likely result; shaded bands show the likely range (90% of model runs fall inside)."]
+    if groups:
+        notes.append("Plans joined with = give exactly the same result for this measure, so they share one line "
+                     "(e.g. bank repair doesn't change invasive cover).")
+    st.caption(" ".join(notes))
+    final = summary[summary["year"] == HORIZON_YEARS].pivot(index="scenario", columns="metric", values="median")
+    final = final[list(METRIC_LABELS)].rename(columns={m: f"{METRIC_LABELS[m]} ({METRIC_UNITS[m]})" for m in METRIC_LABELS})
+    st.markdown(f"**Most likely values after {HORIZON_YEARS} years**")
+    st.dataframe(final.rename_axis("Plan").round(2), width="stretch")
+
+
+def cost_tab(costs: pd.DataFrame, rate: str):
+    """Cost table in words."""
+    wide = costs.pivot(index="scenario", columns="cost", values=["median", "p5", "p95"])
+    col = COST_COLUMNS[rate]
+    show = pd.DataFrame({
+        f"Total spending over {HORIZON_YEARS} years": wide[("median", "cost_undiscounted")].map(money),
+        "Cost in today's dollars": wide[("median", col)].map(money),
+        "Likely range": [f"{money(lo)} – {money(hi)}" for lo, hi in zip(wide[("p5", col)], wide[("p95", col)])],
+        "Volunteer hours": wide[("median", "volunteer_hours")].map(lambda v: f"{v:,.0f}"),
+    }).rename_axis("Plan")
+    st.dataframe(show, width="stretch")
+    st.caption(f"In 2026 US dollars. 'Today's dollars' discounts later spending at {RATE_LABELS[rate]}. "
+               "Likely range = 90% of model runs. Volunteer hours are shown separately and are not included in cost.")
+
+
+def value_tab(table: pd.DataFrame, rate: str):
+    """Improvement per $10,000 for one goal."""
+    metric = st.selectbox("Goal", [m for m in METRIC_LABELS if m != "open_trail_m"], format_func=METRIC_LABELS.get,
+                          key="value_metric")
+    st.caption(f"How much each plan improves **{METRIC_LABELS[metric].lower()}** compared with no action after "
+               f"{HORIZON_YEARS} years, and how much improvement you get for every ${PER_DOLLARS:,} spent "
+               "(in today's dollars). Higher is better in both columns.")
+    ranked = rank_by_metric(table, metric)
+    digits = 3 if metric in ("erosion_index", "connectivity") else 1
+    show = pd.DataFrame({
+        "Plan": ranked["scenario"],
+        f"Improvement ({BENEFIT_WORDS[metric]})": ranked["benefit_median"].round(digits),
+        "Likely range": [f"{lo:.{digits}f} to {hi:.{digits}f}" for lo, hi in
+                         zip(ranked["benefit_p5"], ranked["benefit_p95"])],
+        "Cost in today's dollars": ranked["cost_median"].map(money),
+        f"Improvement per ${PER_DOLLARS:,}": ranked["per_10k_median"].map(
+            lambda v: "—" if pd.isna(v) else f"{v:.{digits + 1}f}"),
+    })
+    st.dataframe(show, width="stretch", hide_index=True)
+
+
+def ranking_tab(table: pd.DataFrame, rate: str) -> dict[str, float]:
+    """Weights sliders and the overall score table; returns the weights."""
+    st.markdown("**How much does each goal matter to you?** 0 = ignore it, 10 = very important.")
+    cols = st.columns(len(METRIC_LABELS))
+    weights = {m: c.slider(METRIC_LABELS[m], 0, 10, 0 if m == "open_trail_m" else 5, key=f"w_{m}",
+                           help=METRIC_HELP[m]) for m, c in zip(METRIC_LABELS, cols)}
+    if sum(weights.values()) == 0:
+        st.info("Set at least one goal above 0.")
+        return weights
+    scores = weighted_scores(table, weights, BASELINE.name, rate)
+    show = pd.DataFrame({
+        "Rank": range(1, len(scores) + 1), "Plan": scores["scenario"], "Overall score (0–1)": scores["score"].round(2),
+        "Cost in today's dollars": scores["cost_median"].map(money),
+        f"Score per ${PER_DOLLARS:,}": scores["score_per_10k"].map(lambda v: "—" if pd.isna(v) else f"{v:.3f}"),
+    })
+    st.dataframe(show, width="stretch", hide_index=True)
+    st.caption("For each goal, the best plan among those you ran scores 1 and the worst scores 0; the overall score "
+               "averages these using your weights. Adding or removing plans can change the scores.")
+    return weights
+
+
+def sensitivity_tab(keys: tuple, weights: dict[str, float], rate: str):
+    """Which uncertain inputs could change the overall ranking."""
+    st.markdown("Many model inputs (growth rates, costs, …) are uncertain. This checks each one in turn: it sets "
+                "that input to its **low** and then its **high** value, keeps everything else at its best guess, "
+                "and sees whether the **Overall ranking** changes (using your weights from that tab).")
+    if sum(weights.values()) == 0:
+        st.info("Set at least one goal above 0 in the Overall ranking tab.")
+        return
+    if len(keys) < 3:
+        st.info("Compare at least two plans (besides no action) to see whether the ranking changes.")
+        return
+    state = st.session_state.get("sensitivity")
+    if st.button(f"Check the inputs (about {0.03 * len(keys) * 30:.0f} s)", type="primary"):
+        with st.spinner("Trying each input at its low and high value…"):
+            try:
+                state = ((keys, weights, rate), run_sensitivity(keys, tuple(sorted(weights.items())), rate))
+            except (MissingParameters, ValueError) as err:
+                st.error(str(err))
+                return
+        st.session_state.sensitivity = state
+    if not state or state[0] != (keys, weights, rate):
+        return
+    oat = state[1]
+    names = parameter_names()
+
+    by = st.radio("Rank plans by", ["Score per dollar", "Overall score (ignoring cost)"], horizontal=True)
+    rank_column, measure, measure_label = (
+        ("rank_per_10k", "score_per_10k", f"Score per ${PER_DOLLARS:,}") if by == "Score per dollar"
+        else ("rank_score", "score", "Overall score (0–1)"))
+    changes = ranking_changes(oat, rank_column)
+    base_top = changes.attrs.get("base_top", "")
+    st.markdown(f"With every input at its best guess, **{base_top}** ranks first.")
+    flips = changes[changes["top_changes"]] if not changes.empty else changes
+    if flips.empty:
+        st.success("No single input, moved to its low or high value, changes which plan ranks first. "
+                   "The top choice is robust to each uncertainty on its own.")
+    else:
+        st.warning("The top plan changes if any of these inputs is at the edge of its range — these are the ones "
+                   "most worth measuring better:\n\n" + "\n".join(
+                       f"- **{names.get(r.param_id, r.param_id)}**: at its low value *{r.top_at_low}* ranks first; "
+                       f"at its high value *{r.top_at_high}*" for r in flips.itertuples()))
+    moved = changes[changes["moved"] > 0] if not changes.empty else changes
+    if not moved.empty:
+        st.markdown("**Inputs that reshuffle the ranking**")
+        st.dataframe(pd.DataFrame({
+            "Input": moved["param_id"].map(lambda p: names.get(p, p)),
+            "Plans that change rank (input low)": moved["moved_at_low"],
+            "Plans that change rank (input high)": moved["moved_at_high"],
+        }), width="stretch", hide_index=True)
+
+    plans = list(oat.loc[oat["param_id"] == "(all at mid)", "scenario"])
+    plan = st.selectbox("Show how much each input moves the result for", plans,
+                        index=plans.index(base_top) if base_top in plans else 0)
+    table = tornado(oat, plan, measure)
+    table["label"] = table["param_id"].map(lambda p: names.get(p, p))
+    shown = table[table["swing"] > 0].head(15)
+    if shown.empty:
+        st.info("None of the inputs changes this plan's result.")
+        return
+    st.vega_lite_chart(tornado_chart(shown, measure_label), width="stretch")
+    st.caption(f"Dashed line = result with every input at its best guess. Longest bars = inputs that matter most. "
+               f"{int((table['swing'] == 0).sum())} other inputs have no effect on this plan.")
+
+
+def inputs_tab():
+    """Parameter table in words."""
+    params = load_parameters()
+    placeholders = set(placeholder_ids(params))
+    names = parameter_names()
+    st.markdown(f"The model uses **{len(params)} inputs**, each with a low, best-guess and high value from a cited "
+                f"source. **{len(placeholders)}** still have no sourced value: "
+                f"{', '.join(names[p] for p in sorted(placeholders)) or 'none'}.")
+    st.dataframe(pd.DataFrame({
+        "Input": params["param_id"].map(names), "Low": params["low"], "Best guess": params["mid"],
+        "High": params["high"], "Source type": params["source_type"], "Source": params["source"],
+        "Code": params["param_id"],
+    }), width="stretch", hide_index=True)
 
 
 def main():
     """Page layout."""
     init_state()
-    st.title("Lullwater Preserve — intervention comparison")
-    st.caption("Patch-based state-and-transition model with Monte Carlo uncertainty. "
-               f"{HORIZON_YEARS}-year horizon; every scenario is compared with no action on the same parameter draws.")
-    scenario_builder()
-    scenario_list()
-
-    names = [n for n in st.session_state.scenarios if n != BASELINE.name]
-    chosen = st.multiselect("Scenarios to compare (no action is always included)", names, default=names)
-    col1, col2, col3 = st.columns([1, 1, 2])
-    n_runs = col1.number_input("Runs per scenario", 20, 2000, DEFAULT_RUNS, step=100)
-    seed = col2.number_input("Random seed", 0, 10_000, 0)
-    col3.caption(f"About {0.015 * n_runs * (len(chosen) + 1):.0f} s to run.")
-    if st.button("Run simulation", type="primary"):
-        keys = tuple(scenario_key(st.session_state.scenarios[n]) for n in [BASELINE.name] + chosen)
-        with st.spinner("Running Monte Carlo…"):
-            try:
-                st.session_state.results = (*run(keys, int(n_runs), int(seed)), keys)
-            except (MissingParameters, ValueError) as err:
-                st.session_state.results = None
-                st.error(str(err))
+    st.title("Lullwater Preserve: comparing management plans")
+    st.markdown(
+        "This tool estimates how different management plans would change Lullwater Preserve over the next "
+        f"{HORIZON_YEARS} years — invasive plants, tree canopy, erosion, and forest along the creek — and what each "
+        "would cost. It splits the preserve into 29 areas (see the map) and steps each one forward year by year.")
+    highlight = plan_builder()
+    with st.expander("Map of the preserve's areas", expanded=False):
+        st.vega_lite_chart(patch_map(highlight), width="stretch", height=460)
+        st.caption("Each area has an ID (P01–P29). Hover for its habitat and today's invasive and canopy cover. "
+                   "Areas you pick in **Design your own plan** (left) turn dark green.")
+    chosen = plan_picker()
+    run_section(chosen)
     if st.session_state.results:
-        show_results(*st.session_state.results)
+        results_section(*st.session_state.results)
 
 
 main()

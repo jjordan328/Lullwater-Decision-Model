@@ -4,7 +4,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from lullwater.compare import benefit_runs, benefit_table, rank_by_metric, scale_0_1, weighted_scores
+from lullwater.compare import (benefit_runs, benefit_table, best_by_metric, overlapping_groups, rank_by_metric,
+                              scale_0_1, weighted_scores)
 
 
 def fake_results() -> dict:
@@ -53,3 +54,16 @@ def test_weighted_score_follows_weights():
     assert invasive_only["B"] == 1 and invasive_only["I0"] == 0 and invasive_only["A"] == pytest.approx(0.5)
     erosion_only = weighted_scores(table, {"erosion_index": 1}, "I0").set_index("scenario")["score"]
     assert erosion_only["A"] == 1 and erosion_only["B"] == 0
+
+
+def test_identical_lines_are_grouped():
+    summary = pd.DataFrame({"scenario": ["a", "a", "b", "b", "c", "c"], "metric": "m", "year": [0, 1] * 3,
+                            "median": [1, 2, 1, 2, 1, 3]})
+    assert overlapping_groups(summary, "m") == [["a", "b"]]
+
+
+def test_best_by_metric_separates_most_benefit_from_best_value():
+    best = best_by_metric(benefit_table(fake_results(), "I0")).set_index("metric")
+    assert best.loc["invasive_pct", "most_benefit"] == "B"   # 20 points
+    assert best.loc["invasive_pct", "best_value"] == "A"     # 10 per $10k vs 5
+    assert pd.isna(best.loc["canopy_pct", "most_benefit"])   # nobody changes canopy
