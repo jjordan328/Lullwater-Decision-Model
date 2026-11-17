@@ -403,6 +403,7 @@ def run_section(chosen: list[str], assumptions: tuple[str, tuple]):
         with st.spinner("Running…"):
             try:
                 st.session_state.results = (*run(keys, int(n_runs), int(seed), overrides), keys, label, overrides)
+                st.session_state.just_ran = True
             except (MissingParameters, ValueError) as err:
                 st.session_state.results = None
                 st.error(f"The model couldn't run these plans:\n\n{err}")
@@ -442,6 +443,7 @@ def results_section(results: dict, messages: list[str], keys: tuple, label: str,
     for message in messages:
         st.warning("Some inputs are still placeholders, so treat these results with extra caution. " + message)
     rate = st.radio("How to value future spending", list(COST_COLUMNS), format_func=RATE_LABELS.get, horizontal=True,
+                    key="rate",
                     help="Money spent in later years counts for less in today's dollars ('present value'). 3% is the "
                          "standard rate; 7% discounts the future more and is a common check.")
     summary = summarize(results)
@@ -622,8 +624,90 @@ def sensitivity_tab(keys: tuple, weights: dict[str, float], rate: str, overrides
                f"{int((table['swing'] == 0).sum())} other inputs have no effect on this plan.")
 
 
-def goals_tab(summary: pd.DataFrame, costs: pd.DataFrame, table: pd.DataFrame, keys: tuple, rate: str):
-    """Emory sustainability goals that bear on Lullwater, and what each plan does for them."""
+def goal_scorecard(summary, costs, keys: tuple, rate: str) -> pd.DataFrame:
+    """One row per plan: the headline goal checks and cost, for the overview."""
+    patches = landscape().patches
+    pv = costs[costs["cost"] == COST_COLUMNS[rate]].set_index("scenario")["median"]
+    trees = costs[costs["cost"] == "trees_planted"].set_index("scenario")["median"]
+    change = canopy_change(summary, HORIZON_YEARS)
+    final = summary[summary["year"] == HORIZON_YEARS].pivot(index="scenario", columns="metric", values="median")
+    rows = []
+    for p in (scenario_from_key(k) for k in keys):
+        _, share = forest_cleared(patches, p)
+        rows.append({
+            "Plan": p.name,
+            f"Invasive cover, year {HORIZON_YEARS}": f"{final.loc[p.name, 'invasive_pct']:.0f}%",
+            f"Canopy along the creek, year {HORIZON_YEARS}": f"{final.loc[p.name, 'creek_canopy_pct']:.0f}%",
+            "No net loss of canopy (G1)": "Yes" if change[p.name] >= 0 else f"No ({change[p.name]:+.1f} pts)",
+            "Clears ≥25% of forest of invasives (G2)": f"{'Yes' if share >= 0.25 else 'No'} ({share:.0%})",
+            "Trees planted (G5)": f"{trees.get(p.name, 0):,.0f}",
+            "Cost (today's $)": money(pv.get(p.name, 0)),
+        })
+    return pd.DataFrame(rows)
+
+
+def overview_page():
+    """Top-level Overview tab: what the tool does, how to use it, and the latest results at a glance."""
+    st.header("Overview")
+    st.markdown(
+        f"""This tool compares ways of managing **Lullwater Preserve** over the next **{HORIZON_YEARS} years**. For each
+plan it estimates what happens to four things, compared with doing nothing, and what it would cost:
+
+- **Invasive plant cover**: privet, English ivy and other invasives, as a share of the preserve's land.
+- **Tree canopy**: the share of land under trees taller than 10 m.
+- **Tree canopy along the creek**: the forest buffer along South Fork Peachtree Creek.
+- **Erosion risk**: a relative index from slope, soil, ground cover, trails and creek banks.
+
+**How to use it**
+1. **Compare plans** tab: tick the ready-made plans you want, or design your own in the left sidebar.
+2. Optionally check or change the model's assumptions (step 2), and save them as a named set.
+3. Click **Run the model**. Results appear below the button, in several tabs.
+4. **Emory goals** tab: see how each plan measures up against Emory's sustainability goals and policies.
+""")
+    if st.session_state.results:
+        results, messages, keys, label, _ = st.session_state.results
+        rate = st.session_state.get("rate", "3%")
+        summary, costs = summarize(results), summarize_costs(results)
+        table = benefit_table(results, BASELINE.name, rate)
+        with st.container(border=True):
+            st.subheader("Your latest run at a glance")
+            st.caption(f"{len(keys)} plans (including no action), assumptions: {label}; costs in today's dollars at "
+                       f"{RATE_LABELS[rate]}. Most likely results; see the Compare plans tab for ranges.")
+            takeaways(table, costs, rate)
+            st.dataframe(goal_scorecard(summary, costs, keys, rate), hide_index=True, width="stretch")
+            if messages:
+                st.warning("Some inputs used are still placeholders; treat these results with extra caution.")
+    else:
+        st.info("No results yet. Go to **Compare plans** and click **Run the model**; a summary will appear here.")
+    with st.expander("How the model works, and its main limits"):
+        st.markdown(
+            """- The preserve is split into **29 areas** (from the 2002 Lullwater management plan's vegetation map). Each
+  area is stepped forward one year at a time with simple rules: invasives spread or are cleared, canopy changes,
+  plantings grow, and erosion risk follows ground cover.
+- Every input has a low, best-guess and high value from a cited source. The model runs each plan **many times**
+  with different input values drawn from those ranges, so results come with likely ranges, not single numbers.
+- **Main limits** (see docs/sanity_check_2026-11-17.md): starting invasive cover comes from a 2002 map, which
+  only partly matches recent iNaturalist sightings; invasives do not spread between neighbouring areas; erosion
+  is a relative index with no local data to check it; several inputs are estimates awaiting review.""")
+
+
+def goals_page():
+    """Top-level Emory goals tab: goal cards, with each plan's numbers once the model has been run."""
+    st.header("Emory goals and Lullwater")
+    if st.session_state.results:
+        results, _, keys, label, _ = st.session_state.results
+        rate = st.session_state.get("rate", "3%")
+        st.caption(f"Plan numbers from your latest run (assumptions: {label}; costs in today's dollars at "
+                   f"{RATE_LABELS[rate]}).")
+        goals_tab(summarize(results), summarize_costs(results), benefit_table(results, BASELINE.name, rate), keys, rate)
+    else:
+        st.info("Run the model on the **Compare plans** tab to see what each plan does for these goals and what it "
+                "would cost. The goals themselves are listed below.")
+        goals_tab(None, None, None, (), "3%")
+
+
+def goals_tab(summary, costs, table, keys: tuple, rate: str):
+    """Emory sustainability goals that bear on Lullwater, and what each plan does for them (tables need results)."""
     st.markdown("Emory goals and policies that bear on Lullwater, what the preserve can contribute, and what each "
                 "plan you ran does for them and at what cost (today's dollars). Goals compiled from Emory's Office "
                 "of Sustainability Initiatives and Emory News; Emory's 2025–2036 Sustainability Vision (built on "
@@ -631,10 +715,11 @@ def goals_tab(summary: pd.DataFrame, costs: pd.DataFrame, table: pd.DataFrame, k
                 "Vision and standing policies. *Draft links for review.*")
     patches = landscape().patches
     plans = [scenario_from_key(k) for k in keys]
-    pv = costs[costs["cost"] == COST_COLUMNS[rate]].set_index("scenario")["median"]
-    trees = costs[costs["cost"] == "trees_planted"].set_index("scenario")["median"]
-    benefit = table.pivot(index="scenario", columns="metric", values="benefit_median")
-    change = canopy_change(summary, HORIZON_YEARS)
+    if summary is not None:
+        pv = costs[costs["cost"] == COST_COLUMNS[rate]].set_index("scenario")["median"]
+        trees = costs[costs["cost"] == "trees_planted"].set_index("scenario")["median"]
+        benefit = table.pivot(index="scenario", columns="metric", values="benefit_median")
+        change = canopy_change(summary, HORIZON_YEARS)
     total_forest = forest_acres(patches)
     for g in load_goals().itertuples():
         with st.container(border=True):
@@ -642,7 +727,9 @@ def goals_tab(summary: pd.DataFrame, costs: pd.DataFrame, table: pd.DataFrame, k
             st.caption(f"{g.status}. Source: [{g.source}]({g.source_url})")
             st.markdown(f"**Lullwater's part:** {g.lullwater_link}")
             rows = []
-            if g.model_check == "canopy_no_net_loss":
+            if not plans and g.model_check not in ("turf_area", "not_modelled"):
+                pass
+            elif g.model_check == "canopy_no_net_loss":
                 for p in plans:
                     rows.append({"Plan": p.name, f"Tree canopy change by year {HORIZON_YEARS} (points)": round(change[p.name], 1),
                                  "No net loss?": "Yes" if change[p.name] >= 0 else "No", "Cost": money(pv.get(p.name, 0))})
@@ -702,15 +789,24 @@ def main():
         f"{HORIZON_YEARS} years — invasive plants, tree canopy, erosion, and forest along the creek — and what each "
         "would cost. It splits the preserve into 29 areas (see the map) and steps each one forward year by year.")
     highlight = plan_builder()
-    with st.expander("Map of the preserve's areas", expanded=False):
-        st.vega_lite_chart(patch_map(highlight), width="stretch", height=460)
-        st.caption("Each area has an ID (P01–P29). Hover for its habitat and today's invasive and canopy cover. "
-                   "Areas you pick in **Design your own plan** (left) turn dark green.")
-    chosen = plan_picker()
-    assumptions = assumptions_section()
-    run_section(chosen, assumptions)
-    if st.session_state.results:
-        results_section(*st.session_state.results)
+    page = st.tabs(["Overview", "Compare plans", "Emory goals"])
+    with page[0]:
+        overview_page()
+    with page[1]:
+        with st.expander("Map of the preserve's areas", expanded=False):
+            st.vega_lite_chart(patch_map(highlight), width="stretch", height=460)
+            st.caption("Each area has an ID (P01–P29). Hover for its habitat and today's invasive and canopy cover. "
+                       "Areas you pick in **Design your own plan** (left) turn dark green.")
+        chosen = plan_picker()
+        assumptions = assumptions_section()
+        run_section(chosen, assumptions)
+        if st.session_state.results:
+            results_section(*st.session_state.results)
+    with page[2]:
+        goals_page()
+    # The Overview tab is drawn before the run button; refresh once after a run so it shows the new results.
+    if st.session_state.pop("just_ran", False):
+        st.rerun()
 
 
 main()
