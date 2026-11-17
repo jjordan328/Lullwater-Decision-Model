@@ -59,3 +59,7 @@ patch index. No erosion data exist to back-test the index.
 - **Invasive spread rate.** No repeat survey of Lullwater invasives exists; Map 8 (2002) vs a new field survey
   would test `INV_SPREAD_RATE` directly.
 - **Erosion, costs, removal efficacy at Lullwater.** No local data.
+
+## Follow-up
+
+- 2026-11-17: item 8 acted on. Jack set `CANOPY_LOSS_PER_10PCT_INVASIVE` to 0 / 0.014 / 0.206 (satellite estimate as best guess, Oconee value as upper bound).

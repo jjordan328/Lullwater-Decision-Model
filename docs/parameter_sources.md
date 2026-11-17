@@ -219,7 +219,11 @@ survival without protection, but its PDF could not be retrieved, so it is not us
   recovers by 2021, so the forest slope rests largely on that one step (cause not checked; a storm is one
   possibility). These are net changes under current conditions, including today's invasives, so they overlap
   with the invasive penalty. The 2010 vs 2019 lidar comparison was rejected (leaf-off vs leaf-on).
-- **CANOPY_LOSS_PER_10PCT_INVASIVE = 0.102 / 0.206 / 0.321 %-points per year per 10% invasive cover** (re-derived 2026-11-17 with Lullwater forest canopy 86.5% at the 10 m threshold, was 91.2% at 5 m; previously 0.108 / 0.218 / 0.339)
+- **CANOPY_LOSS_PER_10PCT_INVASIVE = 0 / 0.014 / 0.206 %-points per year per 10% invasive cover** (revised
+  2026-11-17, Jack: best guess from Lullwater's satellite canopy trends, Oconee study as the upper bound; see
+  docs/sanity_check_2026-11-17.md item 8. Across 13 forest patches, the 2011–2021 TCC canopy slope falls by
+  0.014 points/yr per 10% Map 8 invasive cover (SE 0.023). The Oconee-derived value below is now the high end.)
+  Earlier derivation, now the high value: (re-derived 2026-11-17 with Lullwater forest canopy 86.5% at the 10 m threshold, was 91.2% at 5 m; previously 0.108 / 0.218 / 0.339)
   (Jack chose the Oconee study, 2026-11-16; derivation by Claude). Basal area 13 years after privet removal:
   restored 34.73 ± 0.76, still-invaded 28.05 ± 2.66 m²/ha, a 19.2% deficit (9.6–28.5% using ± values).
   Assumes canopy cover scales with basal area. Penalty = deficit × 91.2% (Lullwater forest lidar canopy,
