@@ -42,6 +42,11 @@ def read_only() -> bool:
         return False
 
 
+def speed() -> float:
+    """Seconds per plan per run: about 0.015 on a laptop; the free hosted server is about 4x slower (measured)."""
+    return 0.065 if read_only() else 0.015
+
+
 NOTICE = ("**Draft student research model** (Emory University). Not official Emory guidance; inputs are still "
           "under review.")
 CREDITS = ("Data: Emory University, Lullwater Comprehensive Management Plan (2002), Maps 7 and 8; USGS 3D Elevation "
@@ -450,7 +455,7 @@ def run_section(chosen: list[str], assumptions: tuple[str, tuple]):
         c1, c2 = st.columns(2)
         n_runs = c1.number_input("Runs per plan", 20, 2000, DEFAULT_RUNS, step=100)
         seed = c2.number_input("Random seed", 0, 10_000, 0)
-    seconds = 0.015 * n_runs * (len(chosen) + 1)
+    seconds = speed() * n_runs * (len(chosen) + 1)
     if st.button(f"Run the model ({len(chosen) + 1} plans, about {seconds:.0f} s)", type="primary",
                  disabled=not chosen or overrides is None):
         keys = tuple(scenario_key(st.session_state.scenarios[n]) for n in [BASELINE.name] + chosen)
@@ -625,7 +630,7 @@ def sensitivity_tab(keys: tuple, weights: dict[str, float], rate: str, overrides
         st.info("Compare at least two plans (besides no action) to see whether the ranking changes.")
         return
     state = st.session_state.get("sensitivity")
-    if st.button(f"Check the inputs (about {0.03 * len(keys) * 30:.0f} s)", type="primary"):
+    if st.button(f"Check the inputs (about {2 * speed() * len(keys) * 30:.0f} s)", type="primary"):
         with st.spinner("Trying each input at its low and high value…"):
             try:
                 state = ((keys, weights, rate, overrides),
