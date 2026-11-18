@@ -4,7 +4,9 @@ Run: uv run streamlit run app/dashboard.py
 """
 
 import json
+import os
 import warnings
+from datetime import date
 
 import pandas as pd
 import streamlit as st
@@ -26,6 +28,26 @@ DEFAULT_RUNS = 200
 BASE_LABEL = "(all inputs at best guess)"
 PALETTE = ["#e45756", "#4c9be8", "#f2a541", "#54a24b", "#b279a2", "#eeca3b", "#ff9da6", "#72b7b2"]
 RATE_LABELS = {"3%": "3% (standard)", "7%": "7% (stricter)"}
+UPLOADED = "Loaded from file: "
+
+
+def read_only() -> bool:
+    """True on the public hosted app: visitors cannot save or delete shared assumption sets.
+    Turned on with the environment variable or Streamlit secret LULLWATER_READ_ONLY = "1"."""
+    if os.environ.get("LULLWATER_READ_ONLY") == "1":
+        return True
+    try:
+        return str(st.secrets.get("LULLWATER_READ_ONLY", "")) == "1"
+    except Exception:  # no secrets file when running locally
+        return False
+
+
+NOTICE = ("**Draft student research model** (Emory University). Not official Emory guidance; inputs are still "
+          "under review.")
+CREDITS = ("Data: Emory University, Lullwater Comprehensive Management Plan (2002), Maps 7 and 8; USGS 3D Elevation "
+           "Program lidar and elevation; USDA NRCS SSURGO soils; USFS / MRLC Tree Canopy Cover; USGS National "
+           "Hydrography Dataset; iNaturalist observations; map data © OpenStreetMap contributors (ODbL). "
+           "Sources for every model input are listed under Model inputs.")
 
 
 # ---------- data and labels ----------
@@ -324,17 +346,25 @@ def assumptions_section() -> tuple[str, tuple]:
     st.subheader("2. Check the model's assumptions")
     st.caption("Every model input has a low, best-guess and high value from a cited source (data/parameters.csv). "
                "You can try other values here and save them as a named set; the sourced table itself never changes.")
+    locked = read_only()
     if "aset_pending" in st.session_state:
         st.session_state.aset = st.session_state.pop("aset_pending")
-    sets = [BASELINE_NAME] + list_sets()
+    uploaded = st.session_state.get("uploaded_set")
+    sets = [BASELINE_NAME] + list_sets() + ([UPLOADED + uploaded["name"]] if uploaded else [])
     if st.session_state.get("aset") not in sets:
         st.session_state.aset = BASELINE_NAME
     choice = st.selectbox("Assumption set to use", sets, key="aset")
     base = load_parameters()
-    saved = {} if choice == BASELINE_NAME else load_set(choice)["overrides"]
-    if saved:
+    if choice == BASELINE_NAME:
+        info = None
+    elif choice.startswith(UPLOADED):
+        info = uploaded
+    else:
         info = load_set(choice)
-        st.caption(f"Saved {info['saved']}. {info.get('note') or ''} Changes {len(saved)} input(s) from the sourced values.")
+    saved = {} if info is None else info["overrides"]
+    if saved:
+        st.caption(f"Saved {info.get('saved', '')}. {info.get('note') or ''} "
+                   f"Changes {len(saved)} input(s) from the sourced values.")
     current = apply_set(base, saved, choice) if saved else base
     names = parameter_names()
     with st.expander("View and adjust assumptions", expanded=False):
@@ -362,21 +392,45 @@ def assumptions_section() -> tuple[str, tuple]:
                                                                                    if not pd.isna(v)) or "blank",
                                         "Now (low / best / high)": " / ".join(f"{float(v):.4g}" for v in vals)}
                                        for pid, vals in overrides.items()]), hide_index=True, width="stretch")
+        default_name = "" if info is None else info["name"]
         c1, c2 = st.columns([2, 3])
-        new_name = c1.text_input("Save these values as a set named", value="" if choice == BASELINE_NAME else choice)
-        note = c2.text_input("Note (optional)", value="" if choice == BASELINE_NAME else load_set(choice).get("note", ""))
-        b1, b2 = st.columns(2)
-        if b1.button("Save assumption set", disabled=not overrides or bool(problems) or not new_name.strip()):
-            try:
-                save_set(new_name, overrides, base, note)
-                st.session_state.aset_pending = new_name.strip()
+        new_name = c1.text_input("Name for these values", value=default_name)
+        note = c2.text_input("Note (optional)", value="" if info is None else info.get("note", ""))
+        b1, b2, b3 = st.columns(3)
+        payload = json.dumps({"name": new_name.strip() or "My assumptions", "saved": date.today().isoformat(),
+                              "note": note, "overrides": {k: [float(x) for x in v] for k, v in overrides.items()}},
+                             indent=2)
+        b1.download_button("Download these values (file)", payload, file_name="lullwater_assumptions.json",
+                           mime="application/json", disabled=not overrides or bool(problems))
+        if locked:
+            st.caption("On this public site, sets can't be saved for everyone: download your values as a file and "
+                       "load the file again next time.")
+        else:
+            if b2.button("Save assumption set", disabled=not overrides or bool(problems) or not new_name.strip()):
+                try:
+                    save_set(new_name, overrides, base, note)
+                    st.session_state.aset_pending = new_name.strip()
+                    st.rerun()
+                except ValueError as err:
+                    st.error(str(err))
+            if info is not None and not choice.startswith(UPLOADED) and b3.button(f"Delete '{choice}'"):
+                delete_set(choice)
+                st.session_state.aset_pending = BASELINE_NAME
                 st.rerun()
-            except ValueError as err:
-                st.error(str(err))
-        if choice != BASELINE_NAME and b2.button(f"Delete '{choice}'"):
-            delete_set(choice)
-            st.session_state.aset_pending = BASELINE_NAME
-            st.rerun()
+        file = st.file_uploader("Load values from a file you downloaded earlier", type="json", key="set_upload")
+        if file is not None and st.session_state.get("uploaded_from") != file.file_id:
+            try:
+                data = json.loads(file.getvalue())
+                errs = check_overrides(base, data["overrides"])
+                if errs:
+                    raise ValueError("; ".join(errs))
+                st.session_state.uploaded_set = {"name": str(data.get("name", "file")), "note": data.get("note", ""),
+                                                 "saved": data.get("saved", ""), "overrides": data["overrides"]}
+                st.session_state.uploaded_from = file.file_id
+                st.session_state.aset_pending = UPLOADED + st.session_state.uploaded_set["name"]
+                st.rerun()
+            except (ValueError, KeyError, TypeError) as err:
+                st.error(f"That file couldn't be loaded: {err}")
     if problems:
         return choice, None
     unsaved = {k: list(v) for k, v in overrides.items()} != {k: list(v) for k, v in saved.items()}
@@ -784,6 +838,7 @@ def main():
     """Page layout."""
     init_state()
     st.title("Lullwater Preserve: comparing management plans")
+    st.caption(NOTICE)
     st.markdown(
         "This tool estimates how different management plans would change Lullwater Preserve over the next "
         f"{HORIZON_YEARS} years — invasive plants, tree canopy, erosion, and forest along the creek — and what each "
@@ -804,6 +859,8 @@ def main():
             results_section(*st.session_state.results)
     with page[2]:
         goals_page()
+    st.divider()
+    st.caption(NOTICE + " " + CREDITS)
     # The Overview tab is drawn before the run button; refresh once after a run so it shows the new results.
     if st.session_state.pop("just_ran", False):
         st.rerun()

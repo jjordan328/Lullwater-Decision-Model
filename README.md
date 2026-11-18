@@ -86,3 +86,19 @@ streamlit run app/dashboard.py            # build scenarios, run them, compare r
 The dashboard lets you build scenarios from interventions, patches (or patch groups) and years,
 then shows metric trajectories with 5th–95th percentile bands, costs, benefit per $10,000 of
 present-value cost (3% or 7%), and a weighted score with adjustable metric weights.
+
+## Deploying (Streamlit Community Cloud)
+
+The dashboard runs from this repository as-is: `requirements.txt` (pinned from `uv.lock`, plus `-e .`) installs
+everything, and the only data it reads at runtime are committed (`data/processed/lullwater.gpkg`,
+`data/parameters.csv`, and three small source files under `data/raw/osm` and `data/raw/nhd`).
+
+1. Push this repository to GitHub.
+2. At https://share.streamlit.io, create an app from the repository: branch `main`, main file `app/dashboard.py`,
+   Python 3.11 (Advanced settings).
+3. In the app's Secrets, add `LULLWATER_READ_ONLY = "1"`. This hides saving and deleting shared assumption sets
+   on the public site; visitors can still edit values, download them as a file and load the file again.
+4. Every push to `main` redeploys the app.
+
+To regenerate `requirements.txt` after changing dependencies:
+`uv export --format requirements-txt --no-hashes --no-dev --no-emit-project`, then add `-e .` as the last line.

@@ -36,3 +36,9 @@ data/processed/*
 .env
 !data/raw/*/*/
 !data/raw/*/*/MANIFEST.json
+
+# Small source files the dashboard reads at runtime (needed for deployment; OSM data © OpenStreetMap
+# contributors, ODbL; NHD public domain)
+!data/raw/osm/lullwater_boundary.geojson
+!data/raw/osm/osm_trails_water.json
+!data/raw/nhd/nhd_flowlines.geojson

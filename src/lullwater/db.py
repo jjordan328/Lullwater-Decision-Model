@@ -5,7 +5,13 @@ from pathlib import Path
 import geopandas as gpd
 import pandas as pd
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+def find_project_root() -> Path:
+    """The folder holding data/: next to the source tree, or else the working directory (for installed copies)."""
+    here = Path(__file__).resolve().parents[2]
+    return here if (here / "data").is_dir() else Path.cwd()
+
+
+PROJECT_ROOT = find_project_root()
 GPKG_PATH = PROJECT_ROOT / "data" / "processed" / "lullwater.gpkg"
 HABITAT_TYPES_PATH = PROJECT_ROOT / "data" / "habitat_types.csv"
 PATCHES_LAYER = "patches"
