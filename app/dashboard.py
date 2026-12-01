@@ -13,14 +13,16 @@ import streamlit as st
 
 from lullwater.compare import (BENEFIT_WORDS, COST_COLUMNS, METRIC_HELP, METRIC_LABELS, METRIC_UNITS, PER_DOLLARS,
                                benefit_table, best_by_metric, overlapping_groups, rank_by_metric, weighted_scores)
-from lullwater.interventions import (BASELINE, INTERVENTION_HELP, INTERVENTION_LABELS, Action, Scenario, patch_groups,
-                                     starter_scenarios, validate_scenario)
+from lullwater.interventions import (BASELINE, BURN_LEVELS, BURN_SEASONS, FLOODPLAIN_HABITATS, INTERVENTION_HELP,
+                                     INTERVENTION_LABELS, NO_SHELTERS, OPEN_CANOPY, TURF_HABITATS_FOR_CONVERSION, Action,
+                                     Scenario, patch_groups, starter_scenarios, validate_scenario)
 from lullwater.assumption_sets import (BASELINE_NAME, apply_set, check_overrides, delete_set, list_sets, load_set,
                                        save_set)
 from lullwater.goals import canopy_change, forest_acres, forest_cleared, load_goals, turf_acres
 from lullwater.params import load_parameters, placeholder_ids
 from lullwater.sensitivity import one_at_a_time, ranking_changes, tornado
-from lullwater.simulate import HORIZON_YEARS, MissingParameters, load_landscape, monte_carlo, summarize, summarize_costs
+from lullwater.simulate import (HORIZON_YEARS, MissingParameters, load_landscape, monte_carlo, summarize, summarize_costs,
+                                summarize_patches)
 
 st.set_page_config(page_title="Lullwater plan comparison", layout="wide")
 
@@ -111,11 +113,37 @@ def trail_label(trail_id: str) -> str:
     return f"{name} ({row['length_m']:.0f} m, {trail_id})"
 
 
+def option_text(action: Action) -> str:
+    """Extra detail for actions with options: burn strength and season, shelters, number of trees."""
+    if action.intervention_id == "I5":
+        parts = (action.option or "LOW|WINTER").split("|")
+        text = f"{BURN_LEVELS[parts[0]].split(' (')[0].lower()} intensity, {BURN_SEASONS[parts[1]].split(' (')[0].lower()}"
+        return f" ({text}{', meant to open the canopy' if len(parts) > 2 else ''})"
+    if action.intervention_id in ("I2", "I7"):
+        return " (without tree shelters)" if action.option == NO_SHELTERS else " (with tree shelters)"
+    if action.intervention_id == "I6":
+        return f" ({action.amount:g} trees per area)"
+    return ""
+
+
 def describe(action: Action) -> str:
     """One action in words, e.g. 'Remove invasive plants in 3 floodplain forest areas (...) in years 1 and 2'."""
     where = (f"on {len(action.trail_ids)} trail(s): " + ", ".join(trail_label(t) for t in action.trail_ids)
              if action.trail_ids else f"in {areas_text(action.patch_ids)}")
-    return f"{INTERVENTION_LABELS[action.intervention_id]} {where} in {years_text(action.years)}"
+    return f"{INTERVENTION_LABELS[action.intervention_id]}{option_text(action)} {where} in {years_text(action.years)}"
+
+
+def turf_ids() -> set[str]:
+    """Mown turf areas (the only ones turf conversion applies to)."""
+    p = landscape().patches
+    return set(p.loc[p["habitat_type"].isin(TURF_HABITATS_FOR_CONVERSION), "patch_id"])
+
+
+def check_plan(actions: list[Action]) -> list[str]:
+    """Problems with a draft plan, in plain words (empty = ready to save)."""
+    land = landscape()
+    return validate_scenario(Scenario("draft", list(actions)), set(land.patches["patch_id"]), creek_ids(),
+                             set(land.trails["trail_id"]), HORIZON_YEARS, turf_ids())
 
 
 def money(value: float) -> str:
@@ -127,13 +155,14 @@ def money(value: float) -> str:
 
 def scenario_key(scenario: Scenario) -> tuple:
     """Hashable description of a plan (for caching)."""
-    return (scenario.name, tuple((a.intervention_id, a.years, a.patch_ids, a.trail_ids) for a in scenario.actions))
+    return (scenario.name, tuple((a.intervention_id, a.years, a.patch_ids, a.trail_ids, a.option, a.amount)
+                                 for a in scenario.actions))
 
 
 def scenario_from_key(key: tuple) -> Scenario:
     """Rebuild a plan from scenario_key()."""
     name, actions = key
-    return Scenario(name, [Action(i, years, patch_ids, trail_ids) for i, years, patch_ids, trail_ids in actions])
+    return Scenario(name, [Action(*a) for a in actions])
 
 
 def table_with(overrides: tuple) -> pd.DataFrame:
@@ -262,58 +291,145 @@ def init_state():
         st.session_state.results = None
 
 
+PACKAGES = {
+    "Clear invasives and keep them clear": "Removal in the start year, a follow-up the next year, then every 3 years.",
+    "Clear invasives, mulch, and replant natives": "As above, with mulch in the clearing years and native seedlings "
+                                                   "planted the year after the first clearing.",
+    "Prescribed burns on a cycle": "A burn of your chosen strength and season, repeated every few years.",
+    "Turn mown lawn into native woodland": "Stop mowing the chosen turf areas and plant native seedlings.",
+}
+
+
+def year_picker(sb, key: str, default_every: int = 0) -> tuple[int, ...]:
+    """'Once', 'every N years from year X' or hand-picked years."""
+    how = sb.radio("When", ["Once", "Repeat", "Pick years"], horizontal=True, key=f"when_{key}",
+                   index=1 if default_every else 0)
+    if how == "Pick years":
+        return tuple(sorted(sb.multiselect("Years from now", list(range(1, HORIZON_YEARS + 1)), default=[1],
+                                           key=f"years_{key}")))
+    c1, c2 = sb.columns(2)
+    start = c1.number_input("Start year", 1, HORIZON_YEARS, 1, key=f"start_{key}")
+    if how == "Once":
+        return (int(start),)
+    every = c2.number_input("Every N years", 1, 10, default_every or 3, key=f"every_{key}")
+    return tuple(range(int(start), HORIZON_YEARS + 1, int(every)))
+
+
+def burn_controls(sb, key: str, patch_ids: tuple[str, ...]) -> str:
+    """Burn strength, season and canopy-opening choice; warns about floodplain areas."""
+    level = sb.selectbox("Burn strength", list(BURN_LEVELS), format_func=lambda k: BURN_LEVELS[k], key=f"level_{key}")
+    season = sb.selectbox("Season", list(BURN_SEASONS), format_func=BURN_SEASONS.get, key=f"season_{key}")
+    opens = sb.checkbox("Prescription is meant to open the canopy (kills some canopy trees)", key=f"open_{key}")
+    habitat = landscape().patches.set_index("patch_id")["habitat_type"]
+    wet = [p for p in patch_ids if habitat.get(p) in FLOODPLAIN_HABITATS]
+    if wet:
+        sb.warning(f"Fire spreads poorly in floodplain forest ({', '.join(wet)}): burns there are modelled as "
+                   "reaching about 63% of the area (Cash 2019).")
+    return f"{level}|{season}" + (f"|{OPEN_CANOPY}" if opens else "")
+
+
+def area_picker(sb, key: str, allowed: list[str]) -> tuple[str, ...]:
+    """Quick-pick group plus area multiselect (labelled with habitat)."""
+    land = landscape()
+    groups = {k: v for k, v in patch_groups(land.patches, creek_ids()).items() if set(v) <= set(allowed)}
+    group = sb.selectbox("Where: quick pick", ["Choose areas myself"] + list(groups), key=f"group_{key}")
+    habitat = land.patches.set_index("patch_id")["habitat_type"].map(habitat_names())
+    return tuple(sb.multiselect("Where: areas (see the map)", allowed, default=list(groups.get(group, ())),
+                                format_func=lambda p: f"{p} · {habitat[p]}", key=f"patches_{key}_{group}"))
+
+
+def package_actions(name: str, areas: tuple[str, ...], start: int, burn: str, every: int, shelters: bool) -> list[Action]:
+    """The steps a ready-made package adds."""
+    keep = tuple(sorted({start, start + 1} | set(range(start + 4, HORIZON_YEARS + 1, 3))))
+    keep = tuple(y for y in keep if y <= HORIZON_YEARS)
+    plant_option = "" if shelters else NO_SHELTERS
+    if name == "Clear invasives and keep them clear":
+        return [Action("I1", keep, areas)]
+    if name == "Clear invasives, mulch, and replant natives":
+        steps = [Action("I1", keep, areas), Action("I8", tuple(y for y in (start, start + 1) if y <= HORIZON_YEARS), areas)]
+        if start + 1 <= HORIZON_YEARS:
+            steps.append(Action("I2", (start + 1,), areas, option=plant_option))
+        return steps
+    if name == "Prescribed burns on a cycle":
+        return [Action("I5", tuple(range(start, HORIZON_YEARS + 1, every)), areas, option=burn)]
+    return [Action("I7", (start,), areas, option=plant_option)]
+
+
 def plan_builder():
-    """Sidebar: design a custom plan step by step."""
+    """Sidebar: design a custom plan from single steps or ready-made packages, with a live plan check."""
     land = landscape()
     sb = st.sidebar
     sb.header("Design your own plan")
-    sb.caption("Add one or more steps (what to do, where, and when), name the plan, then save it. "
-               "It will appear in the list of plans to compare.")
-    intervention = sb.selectbox("What to do", list(INTERVENTION_LABELS), format_func=INTERVENTION_LABELS.get)
-    sb.caption(INTERVENTION_HELP[intervention])
-    patch_ids, trail_ids = (), ()
-    if intervention == "I4":
-        trail_ids = tuple(sb.multiselect("Which trails", list(land.trails["trail_id"]), format_func=trail_label))
+    sb.caption("Add steps (what, where, when), check the plan, name it and save it. It then appears in the list "
+               "of plans to compare. Steps don't need to follow any order: planting needs no clearing first.")
+    mode = sb.radio("Add", ["One step", "A ready-made package"], horizontal=True)
+    all_land = list(land.patches.loc[land.land, "patch_id"])
+    picked: tuple[str, ...] = ()
+    if mode == "One step":
+        intervention = sb.selectbox("What to do", list(INTERVENTION_LABELS), format_func=INTERVENTION_LABELS.get)
+        sb.caption(INTERVENTION_HELP[intervention])
+        option, amount, trail_ids = "", 0.0, ()
+        if intervention == "I4":
+            trail_ids = tuple(sb.multiselect("Which trails", list(land.trails["trail_id"]), format_func=trail_label))
+        else:
+            allowed = (sorted(creek_ids()) if intervention == "I3" else
+                       sorted(turf_ids()) if intervention == "I7" else all_land)
+            picked = area_picker(sb, intervention, allowed)
+        if intervention == "I5":
+            option = burn_controls(sb, "step", picked)
+        if intervention in ("I2", "I7") and not sb.checkbox("Use tree shelters", value=True, key="shelters_step"):
+            option = NO_SHELTERS
+        if intervention == "I6":
+            amount = float(sb.number_input("Trees to plant in each area", 1, 500, 5))
+        years = year_picker(sb, intervention, 3 if intervention in ("I5", "I9") else 0)
+        ready = (picked or trail_ids) and years
+        if sb.button("Add this step", disabled=not ready, type="primary"):
+            st.session_state.draft.append(Action(intervention, years, picked, trail_ids, option, amount))
+            st.rerun()
     else:
-        allowed = sorted(creek_ids()) if intervention == "I3" else list(land.patches.loc[land.land, "patch_id"])
-        groups = {k: v for k, v in patch_groups(land.patches, creek_ids()).items() if set(v) <= set(allowed)}
-        group = sb.selectbox("Where — quick pick", ["Choose areas myself"] + list(groups))
-        habitat = land.patches.set_index("patch_id")["habitat_type"].map(habitat_names())
-        patch_ids = tuple(sb.multiselect("Where — areas (see the map)", allowed, default=list(groups.get(group, ())),
-                                         format_func=lambda p: f"{p} · {habitat[p]}",
-                                         key=f"patches_{intervention}_{group}"))
-        if intervention == "I3":
-            sb.caption("Bank work is only possible where the creek runs through an area.")
-    years = tuple(sorted(sb.multiselect("When — years from now", list(range(1, HORIZON_YEARS + 1)), default=[1])))
-    if sb.button("Add this step", disabled=not (patch_ids or trail_ids) or not years, type="primary"):
-        st.session_state.draft.append(Action(intervention, years, patch_ids, trail_ids))
+        package = sb.selectbox("Package", list(PACKAGES))
+        sb.caption(PACKAGES[package])
+        allowed = sorted(turf_ids()) if package.startswith("Turn mown") else all_land
+        picked = area_picker(sb, "package", allowed)
+        start = int(sb.number_input("Start year", 1, HORIZON_YEARS, 1, key="pkg_start"))
+        burn, every, shelters = "", 3, True
+        if package == "Prescribed burns on a cycle":
+            burn = burn_controls(sb, "package", picked)
+            every = int(sb.number_input("Burn every N years", 1, 10, 3, key="pkg_every"))
+        if package in ("Clear invasives, mulch, and replant natives", "Turn mown lawn into native woodland"):
+            shelters = sb.checkbox("Use tree shelters", value=True, key="shelters_pkg")
+        if sb.button("Add this package", disabled=not picked, type="primary"):
+            st.session_state.draft.extend(package_actions(package, picked, start, burn, every, shelters))
+            st.rerun()
 
     if st.session_state.draft:
         sb.markdown("**Your plan so far**")
         for i, a in enumerate(st.session_state.draft, start=1):
             sb.caption(f"{i}. {describe(a)}")
-        name = sb.text_input("Plan name", value=f"My plan {len(st.session_state.scenarios) - 6}")
+        problems = check_plan(st.session_state.draft)
+        if problems:
+            sb.warning("Before saving, fix:\n\n" + "\n".join(f"- {p.split(': ', 1)[-1]}" for p in problems))
+        else:
+            sb.success("Plan check: ready to save.")
+        custom = len([n for n in st.session_state.scenarios if n not in starter_names()])
+        name = sb.text_input("Plan name", value=f"My plan {custom + 1}")
         description = sb.text_input("Short description (optional)")
         col1, col2, col3 = sb.columns(3)
-        if col1.button("Save plan"):
+        if col1.button("Save", disabled=bool(problems)):
             scenario = Scenario(name.strip(), list(st.session_state.draft), description.strip())
-            problems = validate_scenario(scenario, set(land.patches["patch_id"]), creek_ids(),
-                                         set(land.trails["trail_id"]), HORIZON_YEARS)
             if not scenario.name or scenario.name in st.session_state.scenarios:
                 sb.error("Give the plan a new name that isn't already used.")
-            elif problems:
-                sb.error("This plan can't be run:\n\n" + "\n".join(f"- {p}" for p in problems))
             else:
                 st.session_state.scenarios[scenario.name] = scenario
                 st.session_state.draft = []
                 st.rerun()
-        if col2.button("Undo step"):
+        if col2.button("Undo"):
             st.session_state.draft.pop()
             st.rerun()
-        if col3.button("Start over"):
+        if col3.button("Clear"):
             st.session_state.draft = []
             st.rerun()
-    return set().union(*[a.patch_ids for a in st.session_state.draft]) if st.session_state.draft else set(patch_ids)
+    return set().union(*[a.patch_ids for a in st.session_state.draft]) if st.session_state.draft else set(picked)
 
 
 def plan_picker() -> list[str]:
@@ -462,6 +578,7 @@ def run_section(chosen: list[str], assumptions: tuple[str, tuple]):
         with st.spinner("Running…"):
             try:
                 st.session_state.results = (*run(keys, int(n_runs), int(seed), overrides), keys, label, overrides)
+                st.session_state.run_settings = (int(n_runs), int(seed))
                 st.session_state.just_ran = True
             except (MissingParameters, ValueError) as err:
                 st.session_state.results = None
@@ -513,22 +630,92 @@ def results_section(results: dict, messages: list[str], keys: tuple, label: str,
         st.markdown(f"**Key takeaways** (most likely results after {HORIZON_YEARS} years, compared with no action)")
         takeaways(table, costs, rate)
 
-    tabs = st.tabs(["Over time", "Costs", "Value for money", "Overall ranking", "Emory goals",
-                    "What could change the answer", "Model inputs"])
+    tabs = st.tabs(["Over time", "Where things change (map)", "Costs", "Value for money", "Overall ranking",
+                    "Emory goals", "What could change the answer", "Model inputs"])
     with tabs[0]:
         over_time(summary)
     with tabs[1]:
-        cost_tab(costs, rate)
+        where_tab(keys, *st.session_state.run_settings, overrides)
     with tabs[2]:
-        value_tab(table, rate)
+        cost_tab(costs, rate)
     with tabs[3]:
-        weights = ranking_tab(table, rate)
+        value_tab(table, rate)
     with tabs[4]:
-        goals_tab(summary, costs, table, keys, rate)
+        weights = ranking_tab(table, rate)
     with tabs[5]:
-        sensitivity_tab(keys, weights, rate, overrides)
+        goals_tab(summary, costs, table, keys, rate)
     with tabs[6]:
+        sensitivity_tab(keys, weights, rate, overrides)
+    with tabs[7]:
         inputs_tab(table_with(overrides), label)
+
+
+MAP_MEASURES = {"canopy_pct": ("Tree canopy (%)", 1), "invasive_pct": ("Invasive plant cover (%)", -1),
+                "erosion_index": ("Erosion risk (index)", -1)}
+MAP_VIEWS = ["Value in that year", "Change since today", "Difference from no action"]
+
+
+@st.cache_data(show_spinner=False)
+def patch_medians(keys: tuple, n_runs: int, seed: int, overrides: tuple, plan: str, metric: str):
+    """Median per-area values (years x areas) for one plan and measure, from the cached run."""
+    results, _ = run(keys, n_runs, seed, overrides)
+    return summarize_patches(results, plan, metric)
+
+
+def map_layer(values, metric: str, view: str) -> dict:
+    """Vega-Lite map of the areas coloured by a value per area."""
+    patches = landscape().patches.to_crs("EPSG:4326").copy()
+    patches["habitat"] = patches["habitat_type"].map(habitat_names())
+    patches["value"] = [None if pd.isna(v) else round(float(v), 4) for v in values]
+    features = json.loads(patches[["patch_id", "habitat", "value", "geometry"]].to_json())["features"]
+    label, better = MAP_MEASURES[metric]
+    if view == MAP_VIEWS[0]:
+        scale = {"scheme": "greens" if better > 0 else "oranges"}
+    else:
+        reach = max(abs(v) for v in patches["value"].dropna()) if patches["value"].notna().any() else 1.0
+        scale = {"scheme": "redyellowgreen", "reverse": better < 0,
+                 "domain": [-(reach or 1.0), reach or 1.0], "domainMid": 0}
+    return {
+        "projection": {"type": "mercator"},
+        "layer": [{"data": {"values": features, "format": {"type": "json"}},
+                   "mark": {"type": "geoshape", "stroke": "#555", "strokeWidth": 0.5},
+                   "encoding": {"color": {"field": "properties.value", "type": "quantitative", "scale": scale,
+                                          "title": label if view == MAP_VIEWS[0] else "Change",
+                                          "legend": {"orient": "bottom", "direction": "horizontal"}},
+                                "tooltip": [{"field": "properties.patch_id", "title": "Area"},
+                                            {"field": "properties.habitat", "title": "Habitat"},
+                                            {"field": "properties.value", "title": label, "format": ".2f"}]}}],
+    }
+
+
+def where_tab(keys: tuple, n_runs: int, seed: int, overrides: tuple):
+    """Map of change by area over time, for any plan, plus a GeoJSON download for QGIS."""
+    st.markdown("**Where things change.** Pick a plan, a measure and a year to see each area of the preserve. "
+                "Values are the most likely result across the model runs.")
+    plans = [k[0] for k in keys]
+    c1, c2 = st.columns(2)
+    plan = c1.selectbox("Plan", plans, index=min(1, len(plans) - 1), key="map_plan")
+    metric = c2.selectbox("Measure", list(MAP_MEASURES), format_func=lambda m: MAP_MEASURES[m][0], key="map_metric")
+    view = st.radio("Show", MAP_VIEWS, horizontal=True, key="map_view")
+    year = st.slider("Year", 0, HORIZON_YEARS, HORIZON_YEARS, key="map_year")
+    med = patch_medians(keys, n_runs, seed, overrides, plan, metric)
+    if view == MAP_VIEWS[0]:
+        values = med[year]
+    elif view == MAP_VIEWS[1]:
+        values = med[year] - med[0]
+    else:
+        values = med[year] - patch_medians(keys, n_runs, seed, overrides, BASELINE.name, metric)[year]
+    st.vega_lite_chart(map_layer(values, metric, view), width="stretch", height=480)
+    st.caption("Blank areas are open water (not modelled). For change views, green = better and red = worse.")
+    patches = landscape().patches.to_crs("EPSG:4326")[["patch_id", "habitat_type", "geometry"]].copy()
+    for y in range(HORIZON_YEARS + 1):
+        patches[f"{metric}_y{y:02d}"] = med[y]
+    st.download_button("Download this plan's values by area and year (GeoJSON, opens in QGIS)", patches.to_json(),
+                       file_name=f"lullwater_{metric}_{plan[:40].replace(' ', '_')}.geojson",
+                       mime="application/geo+json")
+    st.caption("In QGIS: Layer → Add Layer → Add Vector Layer, choose the file, then style by a year column. "
+               "Free satellite imagery (Sentinel-2) classified in QGIS can map privet patches of 40%+ cover with about "
+               "92% accuracy (Cash 2019), a route to updating the 2002 invasive map.")
 
 
 def over_time(summary: pd.DataFrame):
@@ -717,11 +904,21 @@ plan it estimates what happens to four things, compared with doing nothing, and 
 - **Tree canopy along the creek**: the forest buffer along South Fork Peachtree Creek.
 - **Erosion risk**: a relative index from slope, soil, ground cover, trails and creek banks.
 
+**Management options:** remove invasive plants, plant native seedlings, plant larger nursery trees, prescribed
+burns (four intensity classes, three seasons), turn mown lawn into native woodland, mulch cleared ground, goat
+grazing, and stabilize creek banks. Mix them freely, in any order.
+
 **How to use it**
-1. **Compare plans** tab: tick the ready-made plans you want, or design your own in the left sidebar.
+1. **Compare plans** tab: tick the ready-made plans you want, or design your own in the left sidebar (single
+   steps or ready-made packages such as "clear, mulch and replant").
 2. Optionally check or change the model's assumptions (step 2), and save them as a named set.
-3. Click **Run the model**. Results appear below the button, in several tabs.
+3. Click **Run the model**. Results appear below the button, in several tabs, including a **map** of where
+   things change, year by year.
 4. **Emory goals** tab: see how each plan measures up against Emory's sustainability goals and policies.
+
+**A Structured Decision Making workflow.** The tool follows the usual steps: *objectives* (the four measures,
+cost, and Emory's goals), *alternatives* (the plans), *consequences* (the model's projections with likely
+ranges), *trade-offs* (value for money and the weighted ranking), and *uncertainty* (what could change the answer).
 """)
     if st.session_state.results:
         results, messages, keys, label, _ = st.session_state.results
@@ -747,7 +944,11 @@ plan it estimates what happens to four things, compared with doing nothing, and 
   with different input values drawn from those ranges, so results come with likely ranges, not single numbers.
 - **Main limits** (see docs/sanity_check_2026-11-17.md): starting invasive cover comes from a 2002 map, which
   only partly matches recent iNaturalist sightings; invasives do not spread between neighbouring areas; erosion
-  is a relative index with no local data to check it; several inputs are estimates awaiting review.""")
+  is a relative index with no local data to check it; several inputs are estimates awaiting review.
+- **Prescribed burns:** effects on privet use red maple (a similar resprouter) as a stand-in; erosion after
+  burns follows the USDA handbook for burned woodland and is probably an upper bound (measured erosion after
+  low-intensity burns in eastern hardwoods is often small); smoke management and permits on an urban campus
+  are not modelled.""")
 
 
 def goals_page():

@@ -139,3 +139,57 @@ def corridor_canopy(corridor_lengths_m: list[float], canopies: list[float]) -> f
 def open_trail_length(trail_lengths_m: list[float], is_open: list[bool]) -> float:
     """Total length (m) of trails that are open."""
     return sum(length for length, open_ in zip(trail_lengths_m, is_open) if open_)
+
+
+# New interventions (Jack, 2026-12-01)
+
+# AH537 Table 10 (Wischmeier & Smith 1978): factor C for "trees, but no appreciable low brush", 75% canopy,
+# ground cover type G (litter/duff), by percent ground cover. Used for burned woodland, as AH537 Table 11
+# footnote 1 directs ("use table 10 ... where woodlands are being grazed, harvested, or burned").
+BURNED_GROUND_COVER_PCT = (0, 20, 40, 60, 80, 95)
+BURNED_FACTOR_C = (0.36, 0.17, 0.09, 0.039, 0.012, 0.003)
+RECOVERED_LITTER_COVER_PCT = 75.0   # Dey & Schweitzer 2018: litter back to 75% of pre-burn levels
+# AH537 text after Table 11: for burned woodland, reduce the Table 10 value to credit organic matter built up
+# under permanent woodland; "An earlier publication (57) recommended a factor of 0.7 for this purpose."
+WOODLAND_RESIDUAL_FACTOR = 0.7
+
+
+def burned_cover_factor(ground_cover_pct: float) -> float:
+    """RUSLE C for burned woodland at a given litter (ground) cover: AH537 Table 10, interpolated, x 0.7."""
+    covers, factors = BURNED_GROUND_COVER_PCT, BURNED_FACTOR_C
+    g = min(max(ground_cover_pct, covers[0]), covers[-1])
+    for (g0, c0), (g1, c1) in zip(zip(covers, factors), zip(covers[1:], factors[1:])):
+        if g <= g1:
+            return WOODLAND_RESIDUAL_FACTOR * (c0 + (c1 - c0) * (g - g0) / (g1 - g0))
+    return WOODLAND_RESIDUAL_FACTOR * factors[-1]
+
+
+def litter_cover_after_burn(post_burn_cover_pct: float, years_since_burn: float, recovery_years: float) -> float:
+    """Litter cover recovering linearly from its post-burn level to 75% over recovery_years."""
+    if years_since_burn >= recovery_years:
+        return RECOVERED_LITTER_COVER_PCT
+    target = max(RECOVERED_LITTER_COVER_PCT, post_burn_cover_pct)
+    return post_burn_cover_pct + (target - post_burn_cover_pct) * years_since_burn / recovery_years
+
+
+def plantable_share(canopy_pct: float, invasive_pct: float, already_planted_share: float = 0.0) -> float:
+    """Share of a patch open for planting: no tall canopy overhead and no invasive thicket (assumed spread evenly),
+    minus ground already planted (Jack, 2026-12-01: planting needs no clearing; clearing frees more ground)."""
+    open_share = (1 - canopy_pct / 100) * (1 - invasive_pct / 100)
+    return max(open_share - already_planted_share, 0.0)
+
+
+def large_tree_survivors(trees: float, years_since_planting: int, mortality_early: float, mortality_late: float) -> float:
+    """Trees still alive: mortality_early per year for years 1-5, mortality_late after (Piedmont Community Tree Guide)."""
+    early = min(years_since_planting, 5)
+    late = max(years_since_planting - 5, 0)
+    return trees * (1 - mortality_early) ** early * (1 - mortality_late) ** late
+
+
+def large_tree_crown_fraction(years_since_planting: float, years_to_canopy: float, full_crown_year: float = 20) -> float:
+    """Share of full crown area counted as canopy: 0 until the tree passes 10 m, then linear to 1 at year 20."""
+    if years_since_planting < years_to_canopy:
+        return 0.0
+    if years_to_canopy >= full_crown_year:
+        return 1.0
+    return min((years_since_planting - years_to_canopy) / (full_crown_year - years_to_canopy), 1.0)

@@ -155,3 +155,21 @@ Each run samples every parameter once from a triangular distribution (low, mid, 
 PROJECT_SPEC.md, and uses that draw for every patch, year and scenario (Jack, 2026-11-16), so scenarios
 are compared under the same conditions. 1,000 runs per scenario by default. Runs that use placeholder parameters print a warning listing them; runs that need
 a parameter with no values stop.
+
+## Interventions added 2026-12-01
+
+- **Planting (I2), revised:** seedlings go into open ground, the share of a patch with no canopy overhead and no
+  invasive thicket: (1 - canopy/100) x (1 - invasive/100), minus ground already planted. No clearing is needed;
+  clearing first frees more ground. Optional tree shelters (without: cheaper, first-year survival x 0.82).
+- **Prescribed burn (I5):** chosen intensity class (low / medium-low / medium-high / high, Brose & Van Lear 1998)
+  and season (winter / spring / summer). In the burn year: invasive cover x (1 - kill); fast regrowth only back to
+  the pre-burn cover, then normal spread. Canopy trees are killed only if the plan marks the burn as meant to open
+  the canopy. Erosion C for the burned share = max(habitat C, AH537 Table 10 C at the remaining litter cover x 0.7),
+  with litter recovering to 75% over 4 years. Floodplain burns affect 63% of the area. Cost per acre plus firebreak
+  on the outer edge of the areas burned together.
+- **Larger nursery trees (I6):** a number of trees per area; survivors (2%/yr deaths years 1-5, 1% after) add crown
+  area once past 10 m, growing linearly to full crown 20 years after planting, capped at the open ground at planting.
+- **Turf to woodland (I7):** turf areas only; planting as I2 plus site preparation; the area is no longer mown, so
+  mapped invasives spread at the normal rate.
+- **Mulch (I8):** in a clearing year, the extra erosion from exposed soil is multiplied by the mulch factor.
+- **Goat grazing (I9):** invasive cover x (1 - efficacy) in each grazed year; normal spread continues.

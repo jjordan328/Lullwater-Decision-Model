@@ -128,24 +128,26 @@ def test_trail_closure_removes_access_and_trail_erosion():
     assert out["costs"]["cost_undiscounted"] == pytest.approx(10 * 100 * US_SURVEY_FOOT_M)
 
 
-def test_planting_covers_only_cleared_ground_and_adds_canopy_after_establishment():
-    land = make_landscape()   # P02: 10% invasive cover, 50% canopy; clearing removes 9% of the patch, half under canopy
+def test_planting_after_clearing_uses_open_ground_and_adds_canopy_after_establishment():
+    land = make_landscape()   # P02 (turf): 10% invasive, 50% canopy; clearing removes 90% -> 1% invasive
     plan = Scenario("plant", [Action("I1", years=(1,), patch_ids=("P02",)), Action("I2", years=(1,), patch_ids=("P02",))])
     params = {**TEST_PARAMS, "CANOPY_GROWTH_PLANTED": 50.0}
     out = run_scenario(land, plan, params, 12)
     canopy = out["per_patch"]["canopy_pct"][:, 1]
     assert canopy[3] == 50.0                  # years 1-3 since planting: establishing
     assert canopy[4] > canopy[3]
-    assert canopy[12] == pytest.approx(54.5)  # planting adds at most the open cleared 4.5% of the patch
+    share = 0.5 * 0.99                        # open ground with no canopy and no thicket
+    assert canopy[12] == pytest.approx(50 + 100 * share)
     a = acres(land, 1)
-    removal = 1000 * a
-    assert out["cost_by_year"][1] == pytest.approx(removal + (400 * 5 + 100) * a * 0.045)  # plants + upkeep on 4.5%
+    assert out["cost_by_year"][1] == pytest.approx(1000 * a + (400 * 5 + 100) * a * share)
 
 
-def test_planting_without_clearing_is_rejected():
-    plan = Scenario("plant", [Action("I2", years=(1,), patch_ids=("P02",))])
-    problems = validate_scenario(plan, {"P01", "P02", "P03"}, {"P02"}, {"way/1"}, horizon=20)
-    assert any("cleared" in p for p in problems)
+def test_planting_without_clearing_uses_open_ground_without_the_thicket():
+    plan = Scenario("plant", [Action("I2", (1,), patch_ids=("P02",))])
+    assert validate_scenario(plan, {"P01", "P02", "P03"}, {"P02"}, {"way/1"}, horizon=20) == []
+    land = make_landscape()
+    out = run_scenario(land, plan, TEST_PARAMS, 2)
+    assert out["cost_by_year"][1] == pytest.approx((400 * 5 + 100) * acres(land, 1) * 0.5 * 0.9)
 
 
 def test_baseline_canopy_follows_base_rate_while_invasives_stay_at_start():
@@ -272,7 +274,8 @@ def test_cleared_patch_regrows_at_regrowth_rate_and_untreated_upland_at_upland_r
 def test_follow_up_on_almost_clear_patch_barely_raises_erosion():
     land = make_landscape()
     land.patches.loc[0, "invasive_cover_pct"] = 50.0
-    params = {**TEST_PARAMS, "INV_GROWTH_RATE": 0.0, "REMOVAL_EFFICACY": 0.99, "TRAIL_CORRIDOR_WIDTH": 0.0}
+    params = {**TEST_PARAMS, "INV_GROWTH_RATE": 0.0, "INV_SPREAD_RATE": 0.0, "INV_SPREAD_RATE_UPLAND": 0.0,
+              "REMOVAL_EFFICACY": 0.99, "TRAIL_CORRIDOR_WIDTH": 0.0}
     out = run_scenario(land, Scenario("c", [Action("I1", (1, 3), patch_ids=("P01",))]), params, horizon=3)
     e = out["per_patch"]["erosion_index"][:, 0]
     assert e[1] > e[0] * 2                       # first clearing exposes about half the patch

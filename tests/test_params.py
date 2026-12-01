@@ -45,7 +45,7 @@ def test_real_parameters_file_is_valid():
 
 
 def test_interventions_file_has_draft_ids():
-    assert load_intervention_ids() == {"I0", "I1", "I2", "I3", "I4"}
+    assert load_intervention_ids() == {"I0", "I1", "I2", "I3", "I4", "I5", "I6", "I7", "I8", "I9"}
 
 
 def test_valid_row_passes():
@@ -83,13 +83,13 @@ def test_blank_values_only_allowed_for_placeholders():
 
 
 def test_unknown_intervention_caught():
-    assert any("intervention_id" in p for p in validate_parameters(table(make_row(intervention_id="I9"))))
+    assert any("intervention_id" in p for p in validate_parameters(table(make_row(intervention_id="I99"))))
 
 
 def test_added_intervention_accepted():
     # Adding a row to interventions.csv (simulated here) makes the new ID valid.
-    df = table(make_row(intervention_id="I5"))
-    assert validate_parameters(df, intervention_ids=load_intervention_ids() | {"I5"}) == []
+    df = table(make_row(intervention_id="I10"))
+    assert validate_parameters(df, intervention_ids=load_intervention_ids() | {"I10"}) == []
 
 
 def test_unknown_habitat_type_caught():

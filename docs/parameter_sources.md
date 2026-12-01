@@ -308,3 +308,47 @@ Fixed at 60% (low = mid = high; Jack, 2026-11-16). US National Vegetation Classi
 Forest, "trees with their crowns overlapping (generally forming 60 to 100 percent cover)"; Woodland is
 25–60%. Quoted from BLM Instruction Memorandum 2013-111, Attachment 2, *Glossary of Terms for United States
 National Vegetation Classification*. https://blm.gov/sites/blm.gov/files/uploads/IM2013-111_att2.pdf
+
+
+## New interventions (2026-12-01)
+
+All values in `data/parameters.csv` (rows added 2026-12-01), approved by Jack except where noted.
+
+**Prescribed burn (I5).**
+- Intensity classes from Brose & Van Lear (1998), *Can. J. For. Res.* 28:331-339: low (fine fuels partly burned,
+  <65 C, <75% top-kill of regeneration), medium-low (fine fuels fully burned, 65-135 C, 75-100% top-kill),
+  medium-high (2.5-7.5 cm fuels reduced, 135-200 C, some midstory mortality, bark scorch), high (>7.5 cm fuels partly
+  consumed, >200 C, frequent midstory and occasional overstory mortality). Seasons: winter, spring, summer.
+- `BURN_INV_KILL_*`: red maple rootstock mortality, Table 7, mean +/- SE, as a proxy for privet (FEIS: fire top-kills
+  privet, which resprouts vigorously; no privet kill data by intensity). Winter 13/30/34/67%, spring 23/34/52/74%,
+  summer 41/52/52/69% for low/medium-low/medium-high/high.
+- `BURN_CANOPY_LOSS_*` (used only when a plan marks the burn as meant to open the canopy): low 0; medium-low 5.21%
+  dormant / 8.84% growing season (Southern Appalachian dormant vs early growing-season burn study); medium-high 5%
+  (Yaussy & Waldrop, burn-only plots, 4-year mortality); high 20% (same study, trees heated to ~700 C).
+- `BURN_GROUND_COVER_*`: 60 / 20 / 20 / 0% (Jack's estimate from Brose's 'partial' vs 'complete' litter consumption).
+  Burned-woodland C = AH537 Table 10 (trees, 75% canopy, ground cover type G) x 0.7 (AH537 text after Table 11).
+  Litter recovers linearly to 75% over 4 years (Dey & Schweitzer 2018, *Forests* 9:461).
+- `BURN_FLOODPLAIN_SHARE` 0.63: Cash (2019), Auburn MS thesis, 22 burns in privet-invaded bottomland; 63% of slash
+  transects were affected by fire.
+- Costs: NRCS SC EQIP FY26 practice 338 ($39.11 understory, $46.95 level terrain woody fuel, $79.77 steep) and 394
+  firebreak ($0.19 light equipment, $0.61 <=15% slope, $1.78 >15%), each / 0.75. Schedule downloaded 2026-12-01 from
+  the NRCS mirror (nrcs-prod.azureedge.us; the nrcs.usda.gov link timed out).
+
+**Larger nursery trees (I6).** Cost $220 (2.5-in public tree) to $500 (3-in yard tree), 2006 USD, McPherson et al.
+2006, *Piedmont Community Tree Guide* (PSW-GTR-200), x CPI 1.651 -> $363 / $594 / $825. Mortality 2%/yr years 1-5,
+1%/yr after (same guide). Height at planting 4.3 m (ANSI Z60.1-2004 Table 1: 2.5-3 in caliper = 12-16 ft); years to
+10 m = (10 - 4.3) / Frey et al. 2018 growth rates = 5.6 / 8.3 / 12.5. Crown area at 20 years after planting
+42.0 m2 (medium tree, 24 ft spread) / 74.7 m2 (large tree, 32 ft spread), same guide (new, pending Jack's review).
+
+**Turf to native woodland (I7).** Site preparation $311.09/acre (EQIP 490 Manual Site Preparation $233.32 / 0.75)
+on the plantable acres; seedlings and upkeep as for planting. Once unmown, mapped invasives spread as on open land.
+
+**Tree shelters (option on planting).** Without shelters: $1.19/plant (EQIP 612 small seedlings without protection
+$0.89 / 0.75) and first-year survival x 0.82 (Redick & Jacobs 2022, *Land* 11:966: 68% vs 83% after two seasons).
+
+**Mulch (I8).** Mulch factor 0.02 / 0.05 / 0.08 (AH537 Table 9, wood chips 25 / 12 / 7 tons per acre) applied to the
+extra erosion from clearing; $197.84/acre (EQIP 484 Natural Material, Partial Coverage $148.38 / 0.75).
+
+**Goat grazing (I9).** Cover removed per grazed year 12 / 18 / 26%: Rathfon et al. 2021, *Restoration Ecology*
+29(4), multiflora rose 60-70% -> 16-32% after 5 years, annualised. Cost $500 / $700 / $1,300 per acre-year (DOE Oak
+Ridge kudzu pilot; Purdue Extension 2021). Weak evidence for privet.
