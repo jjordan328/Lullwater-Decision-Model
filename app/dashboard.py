@@ -3,10 +3,12 @@
 Run: uv run streamlit run app/dashboard.py
 """
 
+import hashlib
 import json
 import os
 import warnings
 from datetime import date
+from pathlib import Path
 
 import pandas as pd
 import streamlit as st
@@ -27,6 +29,24 @@ from lullwater.simulate import (HORIZON_YEARS, MissingParameters, load_landscape
 st.set_page_config(page_title="Lullwater plan comparison", layout="wide")
 
 DEFAULT_RUNS = 200
+
+
+def model_version() -> str:
+    """Fingerprint of the model code and data files; part of every cached-run key.
+
+    Streamlit only resets a cached function when that function's own code changes, so without this a push that
+    changes the model (e.g. adds a measure) keeps serving runs made by the old model.
+    """
+    import lullwater
+    from lullwater.db import find_project_root
+    files = sorted(Path(lullwater.__file__).parent.glob("*.py")) + sorted((find_project_root() / "data").glob("*.csv"))
+    digest = hashlib.sha256()
+    for f in files:
+        digest.update(f.name.encode()); digest.update(f.read_bytes())
+    return digest.hexdigest()[:12]
+
+
+MODEL_VERSION = model_version()
 BASE_LABEL = "(all inputs at best guess)"
 PALETTE = ["#e45756", "#4c9be8", "#f2a541", "#54a24b", "#b279a2", "#eeca3b", "#ff9da6", "#72b7b2"]
 RATE_LABELS = {"3%": "3% (standard)", "7%": "7% (stricter)"}
@@ -170,9 +190,14 @@ def table_with(overrides: tuple) -> pd.DataFrame:
     return apply_set(load_parameters(), {pid: list(v) for pid, v in overrides}, "dashboard edits")
 
 
-@st.cache_data(show_spinner=False)
 def run(keys: tuple, n_runs: int, seed: int, overrides: tuple = ()) -> tuple[dict, list[str]]:
     """Monte Carlo for the given plans and assumptions; returns results and any placeholder warnings."""
+    return _run(MODEL_VERSION, keys, n_runs, seed, overrides)
+
+
+@st.cache_data(show_spinner=False)
+def _run(version: str, keys: tuple, n_runs: int, seed: int, overrides: tuple) -> tuple[dict, list[str]]:
+    """Cached Monte Carlo; `version` (the model fingerprint) makes a model change start a fresh cache."""
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         results = monte_carlo(landscape(), [scenario_from_key(k) for k in keys], table=table_with(overrides),
@@ -180,9 +205,14 @@ def run(keys: tuple, n_runs: int, seed: int, overrides: tuple = ()) -> tuple[dic
     return results, [str(w.message) for w in caught]
 
 
-@st.cache_data(show_spinner=False)
 def run_sensitivity(keys: tuple, weights: tuple, rate: str, overrides: tuple = ()) -> pd.DataFrame:
     """One-at-a-time sensitivity of the overall ranking for the given plans, weights, rate and assumptions."""
+    return _run_sensitivity(MODEL_VERSION, keys, weights, rate, overrides)
+
+
+@st.cache_data(show_spinner=False)
+def _run_sensitivity(version: str, keys: tuple, weights: tuple, rate: str, overrides: tuple) -> pd.DataFrame:
+    """Cached sensitivity run, keyed on the model fingerprint."""
     return one_at_a_time(landscape(), [scenario_from_key(k) for k in keys], dict(weights), rate,
                          table=table_with(overrides))
 
@@ -657,9 +687,14 @@ MAP_MEASURES = {"canopy_pct": ("Tree canopy (%)", 1), "invasive_pct": ("Invasive
 MAP_VIEWS = ["Value in that year", "Change since today", "Difference from no action"]
 
 
-@st.cache_data(show_spinner=False)
 def patch_medians(keys: tuple, n_runs: int, seed: int, overrides: tuple, plan: str, metric: str):
     """Median per-area values (years x areas) for one plan and measure, from the cached run."""
+    return _patch_medians(MODEL_VERSION, keys, n_runs, seed, overrides, plan, metric)
+
+
+@st.cache_data(show_spinner=False)
+def _patch_medians(version: str, keys: tuple, n_runs: int, seed: int, overrides: tuple, plan: str, metric: str):
+    """Cached per-area medians, keyed on the model fingerprint."""
     results, _ = run(keys, n_runs, seed, overrides)
     return summarize_patches(results, plan, metric)
 
@@ -1065,11 +1100,15 @@ def inputs_tab(params: pd.DataFrame | None = None, label: str = BASELINE_NAME):
 def main():
     """Page layout."""
     init_state()
+    if st.session_state.get("model_version") != MODEL_VERSION:
+        # Results shown in this browser session came from an older model: clear them so the page asks for a new run.
+        st.session_state.results = None
+        st.session_state.model_version = MODEL_VERSION
     st.title("Lullwater Preserve: comparing management plans")
     st.caption(NOTICE)
     st.markdown(
         "This tool estimates how different management plans would change Lullwater Preserve over the next "
-        f"{HORIZON_YEARS} years — invasive plants, tree canopy, erosion, and forest along the creek — and what each "
+        f"{HORIZON_YEARS} years — invasive plants, tree canopy, erosion, forest along the creek and carbon — and what each "
         "would cost. It splits the preserve into 29 areas (see the map) and steps each one forward year by year.")
     highlight = plan_builder()
     page = st.tabs(["Overview", "Compare plans", "Emory goals"])
