@@ -487,7 +487,8 @@ def plan_builder():
 def plan_picker() -> list[str]:
     """Step 1: tick the plans to compare; each shows its description and steps."""
     st.subheader("1. Choose plans to compare")
-    st.caption("Every plan is compared with **No action** (leaving the preserve as it is), which is always included.")
+    st.caption("Tick the plans you want to compare (none are ticked to start). Every plan is compared with "
+               "**No action** (leaving the preserve as it is), which is always included.")
     chosen = []
     custom = [n for n in st.session_state.scenarios if n not in starter_names()]
     cols = st.columns(2)
@@ -496,7 +497,8 @@ def plan_picker() -> list[str]:
         scenario = st.session_state.scenarios[name]
         with cols[i % 2].container(border=True):
             st.markdown(f"#### {name}" + ("  \n*your plan*" if name in custom else ""))
-            if st.checkbox("Include in comparison", value=True, key=f"pick_{name}"):
+            # Ready-made plans start unticked (Jack, 2026-12-03); a plan the user built starts ticked.
+            if st.checkbox("Include in comparison", value=name in custom, key=f"pick_{name}"):
                 chosen.append(name)
             if scenario.description:
                 st.markdown(scenario.description)
@@ -624,7 +626,8 @@ def run_section(chosen: list[str], assumptions: tuple[str, tuple]):
         n_runs = c1.number_input("Runs per plan", 20, 2000, DEFAULT_RUNS, step=100)
         seed = c2.number_input("Random seed", 0, 10_000, 0)
     seconds = speed() * n_runs * (len(chosen) + 1)
-    if st.button(f"Run the model ({len(chosen) + 1} plans, about {seconds:.0f} s)", type="primary",
+    n_plans = len(chosen) + 1
+    if st.button(f"Run the model ({n_plans} plan{'s' if n_plans != 1 else ''}, about {seconds:.0f} s)", type="primary",
                  disabled=not chosen or overrides is None):
         keys = tuple(scenario_key(st.session_state.scenarios[n]) for n in [BASELINE.name] + chosen)
         with st.spinner("Running…"):
