@@ -220,7 +220,9 @@ def patch_map(highlight: set[str]) -> dict:
 
 
 AXIS_FORMAT = {"invasive_pct": ".0f", "canopy_pct": ".0f", "erosion_index": ".3f", "creek_canopy_pct": ".0f",
-               "open_trail_m": ",.0f"}
+               "carbon_stored_t": ",.0f", "carbon_uptake_t": ",.0f", "open_trail_m": ",.0f"}
+# Measures whose ranking weight starts at 0 (carbon: Jack, 2026-12-02, so existing rankings are unchanged by default).
+ZERO_WEIGHT_DEFAULT = {"open_trail_m", "carbon_stored_t", "carbon_uptake_t"}
 
 
 def band_chart(summary: pd.DataFrame, metric: str, groups: list[list[str]],
@@ -784,11 +786,17 @@ def value_tab(table: pd.DataFrame, rate: str):
     st.dataframe(show, width="stretch", hide_index=True)
 
 
+def final_medians(summary: pd.DataFrame, scenario: str) -> pd.Series:
+    """Median value of every measure for one plan in the last year."""
+    rows = summary[(summary["year"] == HORIZON_YEARS) & (summary["scenario"] == scenario)]
+    return rows.set_index("metric")["median"]
+
+
 def ranking_tab(table: pd.DataFrame, rate: str) -> dict[str, float]:
     """Weights sliders and the overall score table; returns the weights."""
     st.markdown("**How much does each goal matter to you?** 0 = ignore it, 10 = very important.")
     cols = st.columns(len(METRIC_LABELS))
-    weights = {m: c.slider(METRIC_LABELS[m], 0, 10, 0 if m == "open_trail_m" else 5, key=f"w_{m}",
+    weights = {m: c.slider(METRIC_LABELS[m], 0, 10, 0 if m in ZERO_WEIGHT_DEFAULT else 5, key=f"w_{m}",
                            help=METRIC_HELP[m]) for m, c in zip(METRIC_LABELS, cols)}
     if sum(weights.values()) == 0:
         st.info("Set at least one goal above 0.")
@@ -885,6 +893,7 @@ def goal_scorecard(summary, costs, keys: tuple, rate: str) -> pd.DataFrame:
             f"Invasive cover, year {HORIZON_YEARS}": f"{final.loc[p.name, 'invasive_pct']:.0f}%",
             f"Canopy along the creek, year {HORIZON_YEARS}": f"{final.loc[p.name, 'creek_canopy_pct']:.0f}%",
             "No net loss of canopy (G1)": "Yes" if change[p.name] >= 0 else f"No ({change[p.name]:+.1f} pts)",
+            f"Carbon stored, year {HORIZON_YEARS} (G7)": f"{final.loc[p.name, 'carbon_stored_t']:,.0f} t CO₂",
             "Clears ≥25% of forest of invasives (G2)": f"{'Yes' if share >= 0.25 else 'No'} ({share:.0%})",
             "Trees planted (G5)": f"{trees.get(p.name, 0):,.0f}",
             "Cost (today's $)": money(pv.get(p.name, 0)),
@@ -897,12 +906,13 @@ def overview_page():
     st.header("Overview")
     st.markdown(
         f"""This tool compares ways of managing **Lullwater Preserve** over the next **{HORIZON_YEARS} years**. For each
-plan it estimates what happens to four things, compared with doing nothing, and what it would cost:
+plan it estimates what happens to five things, compared with doing nothing, and what it would cost:
 
 - **Invasive plant cover**: privet, English ivy and other invasives, as a share of the preserve's land.
 - **Tree canopy**: the share of land under trees taller than 10 m.
 - **Tree canopy along the creek**: the forest buffer along South Fork Peachtree Creek.
 - **Erosion risk**: a relative index from slope, soil, ground cover, trails and creek banks.
+- **Carbon**: CO₂ stored in the trees and taken up each year, estimated from tree canopy area.
 
 **Management options:** remove invasive plants, plant native seedlings, plant larger nursery trees, prescribed
 burns (four intensity classes, three seasons), turn mown lawn into native woodland, mulch cleared ground, goat
@@ -916,7 +926,7 @@ grazing, and stabilize creek banks. Mix them freely, in any order.
    things change, year by year.
 4. **Emory goals** tab: see how each plan measures up against Emory's sustainability goals and policies.
 
-**A Structured Decision Making workflow.** The tool follows the usual steps: *objectives* (the four measures,
+**A Structured Decision Making workflow.** The tool follows the usual steps: *objectives* (the five measures,
 cost, and Emory's goals), *alternatives* (the plans), *consequences* (the model's projections with likely
 ranges), *trade-offs* (value for money and the weighted ranking), and *uncertainty* (what could change the answer).
 """)
@@ -1017,6 +1027,18 @@ def goals_tab(summary, costs, table, keys: tuple, rate: str):
                 total, target = turf_acres(patches)
                 st.markdown(f"Lullwater has **{total:.1f} acres** of mown turf; a 15% cut would convert **{target:.1f} acres**. "
                             "The model has no turf-conversion action or cost data yet, so this is not costed.")
+            elif g.model_check == "carbon":
+                base = final_medians(summary, BASELINE.name)
+                st.caption(f"With no action, Lullwater's trees hold about {base['carbon_stored_t']:,.0f} t CO₂ in year "
+                           f"{HORIZON_YEARS} and take up about {base['carbon_uptake_t']:,.0f} t CO₂ a year (net). "
+                           "Estimated from canopy area with Atlanta rates (Nowak et al. 2013).")
+                for p in plans:
+                    if p.name == BASELINE.name:
+                        continue
+                    rows.append({"Plan": p.name,
+                                 "Extra carbon stored vs no action (t CO₂)": round(benefit.loc[p.name, "carbon_stored_t"]),
+                                 "Extra yearly uptake vs no action (t CO₂/yr)": round(benefit.loc[p.name, "carbon_uptake_t"], 1),
+                                 "Cost": money(pv.get(p.name, 0))})
             else:
                 st.markdown("Not estimated by the model.")
             if rows:

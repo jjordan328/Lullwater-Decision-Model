@@ -26,6 +26,7 @@ TEST_PARAMS = {
     "PLANT_DENSITY": 400.0, "PLANT_SURVIVAL_Y1": 1.0, "PLANT_SURVIVAL_ANNUAL": 1.0, "PLANT_YEARS_TO_CANOPY": 3.0,
     "CANOPY_GROWTH_PLANTED": 2.0, "COST_PLANTING_PER_PLANT": 5.0, "COST_PLANTING_MAINT": 100.0,
     "BANK_EROSION_REDUCTION": 0.8, "COST_BANK_STABILIZATION": 50.0, "COST_TRAIL_CLOSURE": 10.0,
+    "CARBON_STORED_PER_M2_CANOPY": 6.0, "CARBON_NET_UPTAKE_PER_M2_CANOPY": 0.2,
 }
 
 
@@ -291,3 +292,13 @@ def test_clearing_adds_canopy_only_after_years_to_canopy():
     canopy = out["per_patch"]["canopy_pct"][:, 0]
     assert canopy[1] == canopy[0] and canopy[3] == canopy[0]   # years 1-3 (0-2 years since clearing): no gain
     assert canopy[4] == pytest.approx(min(canopy[0] + 5.0, 100))  # 3 years after clearing: +1 point per 10% removed
+
+
+def test_carbon_scales_with_canopy_area_on_land_only():
+    """Carbon = canopy area of land patches x rate x 44/12; the pond's canopy is not counted."""
+    land = make_landscape()
+    out = run_scenario(land, Scenario("none", []), TEST_PARAMS, horizon=1)
+    area = land.patches["area_m2"].iloc[0]  # all three patches are the same size
+    canopy_m2 = (0.90 + 0.50) * area        # oak forest + turf; pond excluded
+    assert out["metrics"]["carbon_stored_t"][0] == pytest.approx(canopy_m2 * 6.0 / 1000 * 44 / 12)
+    assert out["metrics"]["carbon_uptake_t"][0] == pytest.approx(canopy_m2 * 0.2 / 1000 * 44 / 12)

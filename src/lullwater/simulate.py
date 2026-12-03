@@ -55,7 +55,8 @@ INTERVENTION_PARAMETERS = {
     "I8": ["MULCH_FACTOR", "COST_MULCH"],
     "I9": ["PLANT_YEARS_TO_CANOPY", "GOAT_EFFICACY", "COST_GOATS"],
 }
-METRICS = ["invasive_pct", "canopy_pct", "erosion_index", "creek_canopy_pct", "open_trail_m"]
+METRICS = ["invasive_pct", "canopy_pct", "erosion_index", "creek_canopy_pct", "carbon_stored_t", "carbon_uptake_t",
+           "open_trail_m"]
 PER_PATCH_METRICS = ["invasive_pct", "canopy_pct", "erosion_index"]
 
 
@@ -268,6 +269,11 @@ def run_scenario(landscape: Landscape, scenario: Scenario, p: dict[str, float],
         metrics["canopy_pct"][year] = area_mean(canopy, areas, land)
         metrics["erosion_index"][year] = area_mean(erosion, areas, eroding)
         metrics["creek_canopy_pct"][year] = tr.corridor_canopy(list(creek[creek_patches]), list(canopy[creek_patches]))
+        land_canopy, land_areas = list(canopy[land]), list(areas[land])
+        metrics["carbon_stored_t"][year] = tr.canopy_carbon_t_co2(land_canopy, land_areas,
+                                                                  p["CARBON_STORED_PER_M2_CANOPY"])
+        metrics["carbon_uptake_t"][year] = tr.canopy_carbon_t_co2(land_canopy, land_areas,
+                                                                  p["CARBON_NET_UPTAKE_PER_M2_CANOPY"])
         metrics["open_trail_m"][year] = tr.open_trail_length(list(trail_lengths), list(open_trails))
 
     record(0, np.zeros(n))

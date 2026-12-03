@@ -352,3 +352,21 @@ extra erosion from clearing; $197.84/acre (EQIP 484 Natural Material, Partial Co
 **Goat grazing (I9).** Cover removed per grazed year 12 / 18 / 26%: Rathfon et al. 2021, *Restoration Ecology*
 29(4), multiflora rose 60-70% -> 16-32% after 5 years, annualised. Cost $500 / $700 / $1,300 per acre-year (DOE Oak
 Ridge kudzu pilot; Purdue Extension 2021). Weak evidence for privet.
+
+## Carbon (2026-12-02)
+
+Source: Nowak, Greenfield, Hoehn & Lapoint 2013, "Carbon storage and sequestration by trees in urban and community
+areas of the United States", *Environmental Pollution* 178:229-236, Table 2
+([USFS PDF](https://www.fs.usda.gov/nrs/pubs/jrnl/2013/nrs_2013_nowak_001.pdf)). Values are per square metre of
+tree canopy, measured in Atlanta, GA.
+
+| Parameter | Low | Mid | High | Basis |
+| --- | --- | --- | --- | --- |
+| `CARBON_STORED_PER_M2_CANOPY` (kg C/m2) | 5.55 | 6.63 | 7.71 | Atlanta 6.63, SE 0.54; low/high = mid -/+ 2 SE |
+| `CARBON_NET_UPTAKE_PER_M2_CANOPY` (kg C/m2/yr) | 0.125 | 0.175 | 0.225 | Atlanta net 0.175, SE 0.025; low/high = mid -/+ 2 SE |
+
+Other figures from the same paper, not used: national averages 7.69 kg C/m2 stored (SE 1.36) and 0.277 gross /
+0.205 net kg C/m2/yr; Atlanta gross uptake 0.229 (SE 0.017); Georgia growing-season-adjusted gross rate 0.353 (Table
+3); storage across cities 3.14-14.14. The paper notes forestland stores about 7.24 kg C/m2 (Heath et al. 2011).
+Carbon is converted to CO2 by the molecular-weight ratio 44/12. Caveat: these are urban-tree figures applied to a
+forest preserve, and carbon in the model scales with canopy area only (no tree age or size).

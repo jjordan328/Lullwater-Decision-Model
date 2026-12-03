@@ -13,7 +13,8 @@ def fake_results() -> dict:
     def metrics(inv, eros):
         return {"invasive_pct": np.array([[50, 50, inv], [50, 50, inv]], float),
                 "canopy_pct": np.full((2, 3), 80.0), "erosion_index": np.array([[0.5, 0.5, eros]] * 2),
-                "creek_canopy_pct": np.full((2, 3), 70.0), "open_trail_m": np.full((2, 3), 100.0)}
+                "creek_canopy_pct": np.full((2, 3), 70.0), "open_trail_m": np.full((2, 3), 100.0),
+                "carbon_stored_t": np.full((2, 3), 900.0), "carbon_uptake_t": np.full((2, 3), 25.0)}
 
     def costs(c):
         return pd.DataFrame({"cost_pv_3pct": [c, c], "cost_pv_7pct": [c * 0.9, c * 0.9]})

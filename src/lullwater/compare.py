@@ -12,26 +12,35 @@ import numpy as np
 import pandas as pd
 
 # +1: higher is better; -1: lower is better. Open trail length is the access metric (more = better access).
-METRIC_DIRECTION = {"invasive_pct": -1, "canopy_pct": 1, "erosion_index": -1, "creek_canopy_pct": 1, "open_trail_m": 1}
+METRIC_DIRECTION = {"invasive_pct": -1, "canopy_pct": 1, "erosion_index": -1, "creek_canopy_pct": 1,
+                    "carbon_stored_t": 1, "carbon_uptake_t": 1, "open_trail_m": 1}
 METRIC_LABELS = {"invasive_pct": "Invasive plant cover", "canopy_pct": "Tree canopy cover",
                  "erosion_index": "Erosion risk", "creek_canopy_pct": "Tree canopy along the creek",
+                 "carbon_stored_t": "Carbon stored in trees", "carbon_uptake_t": "Carbon taken up each year",
                  "open_trail_m": "Open trail length"}
 METRIC_UNITS = {"invasive_pct": "% of land", "canopy_pct": "% of land", "erosion_index": "index, 0-1",
-                "creek_canopy_pct": "% of creek-side land", "open_trail_m": "metres"}
+                "creek_canopy_pct": "% of creek-side land", "carbon_stored_t": "tonnes CO₂",
+                "carbon_uptake_t": "tonnes CO₂ per year", "open_trail_m": "metres"}
 METRIC_HELP = {
     "invasive_pct": "Share of the preserve's land covered by invasive plants (mainly privet and English ivy), "
                     "averaged by area. Lower is better.",
-    "canopy_pct": "Share of the preserve's land under tree canopy (trees taller than 5 m), averaged by area. "
+    "canopy_pct": "Share of the preserve's land under tree canopy (trees 10 m or taller), averaged by area. "
                   "Higher is better.",
     "erosion_index": "Relative soil-erosion risk from slope, soil, ground cover, trails and creek banks, scaled so "
                      "the riskiest area today = 1. Lower is better.",
     "creek_canopy_pct": "Average tree canopy in the areas the creek runs through, weighted by how much creek is in "
                         "each — a measure of the forested corridor wildlife use along the creek. Higher is better.",
+    "carbon_stored_t": "Carbon held in the preserve's trees, as tonnes of CO₂: tree canopy area x the carbon stored "
+                       "per square metre of canopy measured in Atlanta (Nowak et al. 2013). It follows canopy, so it "
+                       "does not track tree age or size. Higher is better.",
+    "carbon_uptake_t": "CO₂ the preserve's trees take up each year after tree death and decay (net), from canopy "
+                       "area x the Atlanta rate in Nowak et al. 2013. Higher is better.",
     "open_trail_m": "Total length of trails open to walkers (access). Higher is better.",
 }
 # How a positive benefit reads in words, per metric.
 BENEFIT_WORDS = {"invasive_pct": "points less invasive cover", "canopy_pct": "points more canopy",
                  "erosion_index": "lower erosion risk (index)", "creek_canopy_pct": "points more canopy along the creek",
+                 "carbon_stored_t": "more tonnes of CO₂ stored", "carbon_uptake_t": "more tonnes of CO₂ taken up a year",
                  "open_trail_m": "m more open trail"}
 COST_COLUMNS = {"3%": "cost_pv_3pct", "7%": "cost_pv_7pct"}
 PER_DOLLARS = 10_000  # benefit is reported per this many dollars of present-value cost

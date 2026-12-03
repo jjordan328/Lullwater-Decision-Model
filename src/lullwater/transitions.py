@@ -134,6 +134,21 @@ def corridor_canopy(corridor_lengths_m: list[float], canopies: list[float]) -> f
     return sum(length * canopy for length, canopy in zip(corridor_lengths_m, canopies)) / total
 
 
+# Carbon (Jack, 2026-12-02; Nowak et al. 2013)
+
+CO2_PER_C = 44 / 12  # tonnes CO2 per tonne of carbon (molecular-weight ratio)
+
+
+def canopy_carbon_t_co2(canopy_pcts: list[float], areas_m2: list[float], kg_c_per_m2: float) -> float:
+    """Tonnes of CO2 for the tree canopy of a set of patches at a per-square-metre carbon rate.
+
+    Canopy area = sum of canopy share x patch area. Used both for carbon stored (kg C per m2 of canopy) and for
+    net carbon uptake per year (kg C per m2 of canopy per year).
+    """
+    canopy_m2 = sum(c / 100 * a for c, a in zip(canopy_pcts, areas_m2))
+    return canopy_m2 * kg_c_per_m2 / 1000 * CO2_PER_C
+
+
 # M5 Visitor access
 
 def open_trail_length(trail_lengths_m: list[float], is_open: list[bool]) -> float:
