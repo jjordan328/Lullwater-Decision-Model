@@ -47,6 +47,26 @@ def model_version() -> str:
 
 
 MODEL_VERSION = model_version()
+
+
+def reload_model_if_changed() -> bool:
+    """Reload the lullwater model modules if their files changed since this server process loaded them.
+
+    Streamlit Community Cloud pulls a push into the running process: this script is re-read on every run, but
+    modules it imports stay in memory, so the page could run new dashboard code against the old model. Returns
+    True if modules were reloaded (the caller then clears caches and reruns the page).
+    """
+    import importlib
+    import sys
+    import lullwater
+    if getattr(lullwater, "loaded_version", None) == MODEL_VERSION:
+        return False
+    names = sorted(n for n in sys.modules if n.startswith("lullwater."))
+    for _ in range(2):  # second pass re-binds names one module imports from another reloaded earlier
+        for name in names:
+            importlib.reload(sys.modules[name])
+    lullwater.loaded_version = MODEL_VERSION
+    return True
 BASE_LABEL = "(all inputs at best guess)"
 PALETTE = ["#e45756", "#4c9be8", "#f2a541", "#54a24b", "#b279a2", "#eeca3b", "#ff9da6", "#72b7b2"]
 RATE_LABELS = {"3%": "3% (standard)", "7%": "7% (stricter)"}
@@ -1099,6 +1119,10 @@ def inputs_tab(params: pd.DataFrame | None = None, label: str = BASELINE_NAME):
 
 def main():
     """Page layout."""
+    if reload_model_if_changed():
+        st.cache_data.clear()
+        st.cache_resource.clear()
+        st.rerun()
     init_state()
     if st.session_state.get("model_version") != MODEL_VERSION:
         # Results shown in this browser session came from an older model: clear them so the page asks for a new run.
