@@ -4,6 +4,29 @@ A state-and-transition model on spatial patches, combined with cost-effectivenes
 analysis, for comparing land-management interventions in Lullwater Preserve.
 See `PROJECT_SPEC.md` for goals and phases, and `CLAUDE.md` for working rules.
 
+## Getting your own copy
+
+The code is MIT licensed (see `LICENSE`): you can copy, change and redeploy it, keeping the copyright notice.
+
+1. **Fork** this repository on GitHub (button at the top right). The fork is your own copy, with the full history.
+2. **Run it on your computer:** install [uv](https://docs.astral.sh/uv/), then
+   ```bash
+   git clone https://github.com/<your-username>/Lullwater-Decision-Model.git
+   cd Lullwater-Decision-Model
+   uv sync --extra dev
+   uv run streamlit run app/dashboard.py
+   ```
+   The model runs from the files already in `data/`; no downloads are needed.
+3. **Your own website (optional):** sign in at [share.streamlit.io](https://share.streamlit.io) with GitHub and deploy
+   your fork (steps under *Deploying* below). It is separate from the original site.
+4. **Change the model:** inputs are in `data/parameters.csv` (each with a source); rules are in
+   `src/lullwater/transitions.py`; plans and interventions in `src/lullwater/interventions.py`. Run `uv run pytest`
+   after changes. `docs/model_structure.md` explains the model and `docs/decisions.md` why each choice was made.
+5. **Rebuild the raw data (optional):** the large downloads are not in the repository; `scripts/download_*.py`
+   fetch them again (see *Downloading public data*).
+
+`CLAUDE.md` holds the working rules used when building this with Claude Code; edit the names in it if you use it.
+
 ## Setup
 
 ```bash
